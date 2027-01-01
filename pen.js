@@ -51,7 +51,7 @@ export function makePen(canvas, { onPick, onEat, top }) {
       let speed = 26;
       if (p.chase) { p.tx = p.chase.x; p.ty = p.chase.y - r * .25; speed = 128 - 46 * p.fat; p.rest = 0; }
       else if (p.rest > 0) { p.rest -= dt; speed = 0; }
-      else if (Math.hypot(p.tx - p.x, p.ty - p.y) < 8 || !p.tx) { p.tx = rand(50, W - 50); p.ty = rand(hz + 46, H - 40); p.rest = rand(.5, 3); }
+      else if (Math.hypot(p.tx - p.x, p.ty - p.y) < 8 || !p.tx) { p.tx = rand(50, W - 50); p.ty = rand(hz + 46, H - 110); p.rest = rand(.5, 3); }
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy) || 1;
       if (speed && hover !== p) { const go = Math.min(speed * dt, d); p.x += dx / d * go; p.y += dy / d * go; p.step += dt * (speed > 60 ? 15 : 7); }
       p.look = [Math.max(-1, Math.min(1, dx / 90)), Math.max(-1, Math.min(1, dy / 90))];
@@ -61,7 +61,7 @@ export function makePen(canvas, { onPick, onEat, top }) {
       p.squash *= Math.exp(-dt * 7);
       p.next -= dt; p.blink = p.next < .13 ? 1 : 0; if (p.next < 0) p.next = rand(2, 6);
       for (const q of pigs) if (q !== p) { const gx = p.x - q.x, gy = (p.y - q.y) * 1.5, g = Math.hypot(gx, gy) || 1, need = (r + big(q)) * .98; if (g < need) { const f = (need - g) * Math.min(1, dt * 4) * .5; p.x += gx / g * f; p.y += gy / g * f; } }
-      p.x = Math.max(r, Math.min(W - r, p.x)); p.y = Math.max(hz + r * .7, Math.min(H - r * .9 - 22, p.y));
+      p.x = Math.max(r, Math.min(W - r, p.x)); p.y = Math.max(hz + r * .7, Math.min(H - r * 1.3 - 62, p.y));
     }
     for (const k of pops) k.t += dt;
     pops = pops.filter((k) => k.t < .8);
@@ -69,7 +69,7 @@ export function makePen(canvas, { onPick, onEat, top }) {
   function draw() {
     c.clearRect(0, 0, W, H);
     c.fillStyle = '#7fd62b'; c.beginPath(); c.moveTo(0, hz); c.quadraticCurveTo(W * .3, hz - 34, W * .62, hz - 6); c.quadraticCurveTo(W * .84, hz + 12, W, hz - 16); c.lineTo(W, H); c.lineTo(0, H); c.fill();
-    c.fillStyle = '#6cc41c'; for (let i = 0; i < 46; i++) { const x = (i * 197.3) % W, y = hz + 24 + ((i * 113.7) % Math.max(1, H - hz - 30)), s = 5 + (i % 4) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .6, y - s * 1.6); c.lineTo(x + s * 1.2, y); c.lineTo(x + s * 2, y - s * 1.2); c.lineTo(x + s * 2.4, y); c.fill(); }
+    c.fillStyle = '#6cc41c'; for (let i = 0; i < W / 26; i++) { const x = ((i * .6180339) % 1) * W, y = hz + 24 + ((i * .7548777) % 1) * (H - hz - 40), s = 5 + (i % 4) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .6, y - s * 1.6); c.lineTo(x + s * 1.2, y); c.lineTo(x + s * 2, y - s * 1.2); c.lineTo(x + s * 2.4, y); c.fill(); }
     const all = [...pigs.map((p) => ({ y: p.y + big(p), p })), ...coins.map((k) => ({ y: k.y, k }))].sort((a, b) => a.y - b.y);
     for (const { p, k } of all) {
       if (k) { c.fillStyle = 'rgba(20,40,0,.2)'; c.beginPath(); c.ellipse(k.x, k.y + 9, 10, 4, 0, 0, 7); c.fill(); coin(c, k.x, k.y - k.z, 11, k.down ? .0 : k.spin); continue; }

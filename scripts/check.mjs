@@ -13,7 +13,7 @@ const mints = await c.busy(seeds), list = await c.coins(mints);
 console.log(mints.length, 'coins asked,', list.length, 'eating');
 const J = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(v) : v));
 for (const x of list) console.log(x.kind.padEnd(8), F.usd(x.today).padStart(8), x.bps, x.symbol, x.mint, x.curve.done ? 'pool' : 'curve', x.list.length, x.locked ? 'locked' : '');
-const call = async (method, params) => { for (let i = 0; i < 6; i++) { const r = await fetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: J({ jsonrpc: '2.0', id: 1, method, params }) }).then((r) => r.json()).catch(() => null); if (r?.result) return r.result; await new Promise((s) => setTimeout(s, 1500)); } return null; };
+const call = async (method, params) => { for (let i = 0; i < 6; i++) { const r = await fetch(src[i % 2], { method: 'POST', headers: { 'content-type': 'application/json' }, body: J({ jsonrpc: '2.0', id: 1, method, params }) }).then((r) => r.json()).catch(() => null); if (r?.result) return r.result; if (i === 5) console.log('  no', method, JSON.stringify(r?.error || r)); await new Promise((s) => setTimeout(s, 1500)); } return null; };
 const full = [];
 const pick = []; for (const k of ['dev', 'split', 'social', 'holders', 'traders', 'nobody']) pick.push(...list.filter((x) => x.kind === k).slice(0, 3));
 for (const x of pick) {
@@ -31,6 +31,6 @@ for (const x of pick) {
       for (const k of ['buy', 'sell']) if (disc[k].every((v, i) => b[i] === v)) { const at = 8 + 8 * 14 + 32 * 7; if (b.length >= at + 8 && F.encode58(b.subarray(8 + 112, 8 + 144)) === d.poolKey) seen.push(Number(b.readBigUInt64LE(at))); }
     }
   }
-  console.log('  rate we say', d.bps, 'rate in real trades', J(seen));
+  console.log('  trades read', sigs.length); console.log('  rate we say', d.bps, 'rate in real trades', J(seen));
 }
 mkdirSync('out', { recursive: true }); writeFileSync('out/real.json', J({ list, full })); writeFileSync('out/tape.json', JSON.stringify(tape));

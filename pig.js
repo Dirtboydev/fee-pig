@@ -15,7 +15,7 @@ export function coin(c, x, y, r, spin = 0) {
 }
 // x,y is the middle of the body. r is its size. fat 0..1 makes him wider.
 export function pig(c, x, y, r, o = {}) {
-  const { fat = .4, mouth = 0, blink = 0, look = [0, 0], step = 0, squash = 0, mood = 'greedy', shades = false, crown = false, legs = true, shadow = true, body = PINK } = o;
+  const { fat = .4, mouth = 0, blink = 0, look = [0, 0], step = 0, squash = 0, mood = 'greedy', shades = false, crown = false, nose = 1, legs = true, shadow = true, body = PINK } = o;
   const w = r * (1 + fat * .34) * (1 + squash * .16), h = r * (.94 + fat * .06) * (1 - squash * .16), lw = Math.max(2.5, r * .07);
   c.save(); c.translate(x, y); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = lw;
   if (shadow) { c.fillStyle = 'rgba(20,40,0,.22)'; c.beginPath(); c.ellipse(0, h + r * .2, w * .95, r * .2, 0, 0, 7); c.fill(); }
@@ -50,7 +50,7 @@ export function pig(c, x, y, r, o = {}) {
     c.fillStyle = '#ff3d5a'; c.beginPath(); c.ellipse(0, my + r * (.1 + .14 * mouth), r * .15, r * .08 * mouth, 0, 0, 7); c.fill();
   } else { c.beginPath(); if (mood === 'sad') c.arc(0, my + r * .22, r * .2, Math.PI * 1.2, Math.PI * 1.8); else c.arc(0, my - r * .1, r * .26, .35, Math.PI - .35); c.stroke(); }
   // His nose is a coin.
-  c.save(); c.translate(look[0] * r * .03, h * .12); c.scale(1.18, 1); coinFace(c, r * .31);
+  c.save(); c.translate(look[0] * r * .03, h * .12); c.scale(1.18 * nose, nose); coinFace(c, r * .31);
   c.strokeStyle = DARK; c.lineWidth = r * .045; c.beginPath(); c.arc(0, 0, r * .235, 0, 7); c.stroke();
   c.fillStyle = INK; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * r * .1, 0, r * .045, r * .1, 0, 0, 7); c.fill(); }
   c.restore();

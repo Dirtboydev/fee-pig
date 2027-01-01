@@ -36,7 +36,7 @@ export function client(rpcUrl, fetcher = fetch) {
     const today = F.eatenToday({ pairs: mine, ...k, curve, pool, rates });
     return {
       ...k, curve, pool, ...F.eaters({ curve, pool, split }),
-      name: best?.baseToken.name || '', symbol: best?.baseToken.symbol || F.short(k.mint), image: best?.info?.imageUrl || '',
+      name: best?.baseToken.name || '', symbol: best?.baseToken.symbol.replace(/^\$+/, '') || F.short(k.mint), image: best?.info?.imageUrl || '',
       today: today?.usd ?? null, bps: today?.bps ?? null,
       solPrice: mine.filter((p) => p.quoteToken?.address === F.WSOL && p.priceNative > 0).map((p) => p.priceUsd / p.priceNative)[0] || null,
     };
