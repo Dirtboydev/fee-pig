@@ -1,5 +1,5 @@
 // Everything that talks to the internet: Solana, DEX Screener for volume, GitHub for names.
-import * as F from './fees.js?v=3';
+import * as F from './fees.js?v=4';
 
 export function client(rpcUrls, fetcher = fetch) {
   const urls = [].concat(rpcUrls);
@@ -96,7 +96,7 @@ export function client(rpcUrls, fetcher = fetch) {
     const solo = list.filter((c) => c.kind === 'dev' && c.shared);
     if (solo.length) {
       const b = await accounts(solo.map((c) => c.list[0].address));
-      for (const c of solo) if (F.readSocial(b[c.list[0].address])) c.kind = 'social';
+      for (const c of solo) { const s = F.readSocial(b[c.list[0].address]); if (s) { c.kind = 'social'; c.list[0].platform = s.platform; } }
     }
     return list.sort((x, y) => y.today - x.today);
   }

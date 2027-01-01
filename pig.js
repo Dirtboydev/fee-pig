@@ -1,6 +1,9 @@
 // The pig. One drawing for the site, the pictures and the logo.
 export const INK = '#2b0a1c', PINK = '#ff6fb0', ROSE = '#f2468f', GOLD = '#ffc81e', DARK = '#d98b00';
 
+// His colour says who gets the fees.
+export const COLORS = { dev: [PINK, ROSE], split: ['#b892ff', '#8d5bf0'], social: ['#6cc4ff', '#2a92ea'], holders: ['#ff9f43', '#ee7613'], traders: ['#ff9f43', '#ee7613'], nobody: ['#c9bcc4', '#9f8f99'] };
+
 function coinFace(c, r, sx = 1) {
   c.save(); c.scale(sx, 1);
   c.fillStyle = GOLD; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.stroke();
@@ -20,20 +23,20 @@ export function apple(c, x, y, r, tilt = 0) {
 }
 // x,y is the middle of the body. r is its size. fat 0..1 makes him wider.
 export function pig(c, x, y, r, o = {}) {
-  const { fat = .4, mouth = 0, blink = 0, look = [0, 0], step = 0, squash = 0, mood = 'greedy', shades = false, crown = false, nose = 1, legs = true, shadow = true, body = PINK } = o;
+  const { fat = .4, mouth = 0, blink = 0, look = [0, 0], step = 0, squash = 0, mood = 'greedy', shades = false, crown = false, nose = 1, legs = true, shadow = true, kind = 'dev' } = o, [body, deep] = COLORS[kind] || COLORS.dev;
   const w = r * (1 + fat * .34) * (1 + squash * .16), h = r * (.94 + fat * .06) * (1 - squash * .16), lw = Math.max(2.5, r * .07);
   c.save(); c.translate(x, y); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = lw;
   if (shadow) { c.fillStyle = 'rgba(20,40,0,.22)'; c.beginPath(); c.ellipse(0, h + r * .2, w * .95, r * .2, 0, 0, 7); c.fill(); }
   if (legs) for (const s of [-1, 1]) {
     const lift = Math.max(0, Math.sin(step + (s > 0 ? Math.PI : 0))) * r * .14;
-    c.fillStyle = ROSE; c.beginPath(); c.roundRect(s * w * .46 - r * .17, h * .72 - lift, r * .34, r * .46, r * .1); c.fill(); c.stroke();
+    c.fillStyle = deep; c.beginPath(); c.roundRect(s * w * .46 - r * .17, h * .72 - lift, r * .34, r * .46, r * .1); c.fill(); c.stroke();
   }
   c.rotate(Math.sin(step) * .05);
   for (const s of [-1, 1]) {
-    c.fillStyle = ROSE; c.beginPath(); c.moveTo(s * w * .3, -h * .8); c.quadraticCurveTo(s * w * .5, -h * 1.34, s * w * .92, -h * 1.16); c.quadraticCurveTo(s * w * 1.0, -h * .78, s * w * .78, -h * .46); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = deep; c.beginPath(); c.moveTo(s * w * .3, -h * .8); c.quadraticCurveTo(s * w * .5, -h * 1.34, s * w * .92, -h * 1.16); c.quadraticCurveTo(s * w * 1.0, -h * .78, s * w * .78, -h * .46); c.closePath(); c.fill(); c.stroke();
   }
   c.fillStyle = body; c.beginPath(); c.ellipse(0, 0, w, h, 0, 0, 7); c.fill(); c.stroke();
-  c.fillStyle = 'rgba(242,70,143,.55)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * w * .66, h * .2, r * .17, r * .11, 0, 0, 7); c.fill(); }
+  c.fillStyle = deep; c.globalAlpha = .5; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * w * .66, h * .2, r * .17, r * .11, 0, 0, 7); c.fill(); } c.globalAlpha = 1;
   const ey = -h * .28, ex = w * .4;
   if (shades) {
     c.fillStyle = INK; const u = r * .088;

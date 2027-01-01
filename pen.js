@@ -1,13 +1,14 @@
 // The pen. Every pig is a real coin with its own patch of grass. Gold coins only fall when a real
 // fee lands in that coin's pot. Apples are just for fun: tap the grass to throw some.
-import { pig, coin, apple, fatness } from './pig.js?v=3';
+import { pig, coin, apple, fatness, INK } from './pig.js?v=4';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function makePen(canvas, { onPick, onEat, top }) {
+export function makePen(canvas, { onPick, onEat, onLane, money, top }) {
   const c = canvas.getContext('2d'), font = '"Bagel Fat One"';
-  let W = 0, H = 0, hz = 0, base = 40, cellW = 200, pigs = [], drops = [], pops = [], last = 0, raf = 0, hover = null, seen = true;
+  let track = null;
+  let W = 0, H = 0, hz = 0, base = 40, cellW = 200, pigs = [], drops = [], pops = [], bits = [], last = 0, raf = 0, hover = null, seen = true;
 
   const room = () => (W < 380 ? 4 : W < 640 ? 6 : W < 1100 ? 8 : 12);
   function size() {
@@ -16,11 +17,11 @@ export function makePen(canvas, { onPick, onEat, top }) {
     W = b.width; H = b.height; canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
     hz = Math.min(H * .74, top() + 46);
     if (pigs.length > room()) pigs.length = room();
-    settle(true); if (still.matches) draw();
+    settle(true); if (still.matches || track) draw();
   }
   // Lay out patches so the pigs are as big as they can be without standing on each other.
   function settle(jump) {
-    const n = pigs.length, h = H - hz - 66;
+    const n = pigs.length, h = H - hz - 84;
     if (!n) return;
     let cols = 1, best = 0;
     for (let k = 1; k <= n; k++) { const s = Math.min(W / k * .285, h / Math.ceil(n / k) / (W < 640 ? 3.75 : 3.45)); if (s > best) { best = s; cols = k; } }
@@ -32,7 +33,24 @@ export function makePen(canvas, { onPick, onEat, top }) {
     }).sort((a, b) => mid(a) - mid(b));
     pigs.forEach((p, i) => { p.home = spots[i]; if (jump || p.x === undefined) { p.x = p.home.x; p.y = p.home.y; } p.tx = p.home.x; p.ty = p.home.y; });
   }
-  const big = (p) => base * (.72 + .75 * p.fat) * p.grow * (hover === p ? 1.07 : 1);
+  /* The race: four lanes. A pig's place on the track is its real fees against the leader's. */
+  const lane = (i) => { const top = hz + 14, h = (H - 12 - top) / track.pigs.length; return { top: top + h * i, h, mid: top + h * (i + .5) }; };
+  const ends = () => [clamp(W * .2, W < 360 ? 124 : 148, 230), W - clamp(W * .09, 46, 110)];
+  function race(list) {
+    track = { pigs: list.map((d) => ({ ...make(d, 0), born: 0, grow: 1, got: 0, at: 0, x: 0, y: 0 })), pick: -1, won: -1, time: 0 }; drops = []; pops = []; bits = []; hover = null; size(); place(0); wake(); draw();
+  }
+  function place(dt) {
+    const [a, b] = ends(), lead = Math.max(...track.pigs.map((p) => p.got));
+    track.pigs.forEach((p, i) => {
+      const goal = lead > 0 ? p.got / lead * track.time : 0, gap = goal - p.at, l = lane(i);
+      p.at += dt ? gap * Math.min(1, dt * 1.6) : gap * (still.matches ? 1 : 0); p.run = dt ? clamp(gap * 9, 0, 1) : 0;
+      p.step += dt * (p.run > .04 ? 9 + 12 * p.run : 0); p.x = a + (b - a) * clamp(p.at, 0, 1); p.y = l.mid - l.h * .03;
+    });
+  }
+  const mark = (o) => { if (track) { Object.assign(track, o); if (o.won >= 0 && o.won === track.pick && !still.matches) bits = Array.from({ length: 90 }, (_, i) => ({ x: rand(0, W), y: hz - rand(0, H * .6), v: rand(160, 340), s: rand(6, 12), a: rand(0, 6), c: ['#ffc81e', '#ff6fb0', '#b892ff', '#6cc4ff', '#ff9f43', '#fff'][i % 6] })); if (still.matches) { place(0); draw(); } } };
+  const feed = (mint, usd) => { const p = track?.pigs.find((q) => q.data.mint === mint); if (p) p.got += usd; };
+  function graze() { track = null; drops = []; pops = []; bits = []; size(); wake(); }
+  const big = (p) => (track ? Math.min(lane(0).h * .31, W < 640 ? 32 : 58) : base * (.72 + .75 * p.fat) * p.grow * (hover === p ? 1.07 : 1));
   function make(data, i) {
     const p = { data, fat: data.today ? fatness(data.today) : .2, rest: rand(0, 4), step: 0, mouth: 0, blink: 0, next: rand(1, 5), squash: 0, grow: still.matches ? 1 : 0, born: i * .06, look: [0, 0], food: null, glow: 0 };
     if (data.image) { const m = new Image(); m.onload = () => { p.face = m; if (still.matches) draw(); }; m.src = data.image; }
@@ -56,19 +74,19 @@ export function makePen(canvas, { onPick, onEat, top }) {
   }
   // A real fee landed. Bigger fee, more coins.
   function fee(mint, usd, label) {
-    const p = pigs.find((q) => q.data.mint === mint);
+    const p = (track?.pigs || pigs).find((q) => q.data.mint === mint);
     if (!p) return;
     if (still.matches) { pops.push({ p, t: 0, s: label, gold: true }); draw(); setTimeout(() => { pops = []; draw(); }, 2500); return; }
     if (document.hidden || !seen) return;
     const n = clamp(Math.round(1 + Math.log2(1 + usd)), 1, 7);
     for (let i = 0; i < n; i++) drops.push({ to: p, off: rand(-.6, .6), x: p.x, y: p.y, z: 280 + i * 70 + rand(0, 40), vz: 0, spin: rand(0, 6), say: i === n - 1 ? label : '' });
   }
-  function paid(mint, label) { const p = pigs.find((q) => q.data.mint === mint); if (p && !still.matches) { p.squash = -1.6; pops.push({ p, t: 0, s: label }); } }
+  function paid(mint, label) { const p = track ? null : pigs.find((q) => q.data.mint === mint); if (p && !still.matches) { p.squash = -1.6; pops.push({ p, t: 0, s: label }); } }
   function toss(x, y) {
     for (let i = 0; i < 3; i++) drops.push({ apple: true, x: clamp(x + rand(-46, 46), 16, W - 16), y: clamp(y + rand(-22, 22), hz + 20, H - 70), z: 150 + i * 50, vz: 0, spin: rand(-.4, .4) });
     if (drops.length > 70) drops.splice(0, drops.length - 70);
   }
-  const at = (x, y) => pigs.slice().sort((a, b) => b.y - a.y).find((p) => { const r = big(p); return Math.abs(x - p.x) < r * 1.25 && y > p.y - r * 1.15 && y < p.y + r * 1.75; });
+  const at = (x, y) => track ? undefined : pigs.slice().sort((a, b) => b.y - a.y).find((p) => { const r = big(p); return Math.abs(x - p.x) < r * 1.25 && y > p.y - r * 1.15 && y < p.y + r * 1.75; });
 
   function move(dt) {
     const ease = (k) => Math.min(1, dt * k);
@@ -78,7 +96,14 @@ export function makePen(canvas, { onPick, onEat, top }) {
       k.vz += (k.to ? 900 : 1500) * dt; k.z -= k.vz * dt;
       if (k.z <= 0 && k.apple) { k.z = 0; if (k.vz > 240) k.vz *= -.36; else k.down = true; }
     }
-    for (const p of pigs) {
+    if (track) {
+      place(dt);
+      for (const p of track.pigs) {
+        const gold = drops.find((k) => k.to === p); p.glow = Math.max(0, p.glow - dt / 1.5); p.mouth += ((gold ? 1 : 0) - p.mouth) * ease(12); p.squash *= Math.exp(-dt * 7); p.look = gold ? [0, -1] : [.9, 0];
+        p.next -= dt; p.blink = p.next < .13 ? 1 : 0; if (p.next < 0) p.next = rand(2, 6);
+        for (const k of drops.slice()) if (k.to === p && k.z < -big(p) * .25) { drops.splice(drops.indexOf(k), 1); p.squash = 1; p.glow = 1; onEat?.(); if (k.say) pops.push({ p, t: 0, s: k.say, gold: true }); }
+      }
+    } else for (const p of pigs) {
       if (p.born > 0) { p.born -= dt; continue; }
       p.grow += (1 - p.grow) * ease(7); p.glow = Math.max(0, p.glow - dt / 2.5);
       const r = big(p), gold = drops.find((k) => k.to === p);
@@ -106,8 +131,9 @@ export function makePen(canvas, { onPick, onEat, top }) {
       }
       p.squash *= Math.exp(-dt * 7); p.next -= dt; p.blink = p.next < .13 ? 1 : 0; if (p.next < 0) p.next = rand(2, 6);
       for (const q of pigs) if (q !== p) { const gx = p.x - q.x, gy = p.y - q.y, g = Math.hypot(gx, gy) || 1, need = (r + big(q)) * 1.05; if (g < need) { const m = (need - g) * ease(5) * .5; p.x += gx / g * m; p.y += gy / g * m; } }
-      p.x = clamp(p.x, r * 1.25, W - r * 1.25); p.y = clamp(p.y, hz + r * .55, H - 62 - r * 1.3);
+      p.x = clamp(p.x, r * 1.25, W - r * 1.25); p.y = clamp(p.y, hz + r * .55, H - 82 - r * 1.3);
     }
+    for (const k of bits) { k.y += k.v * dt; k.a += dt * 4; k.x += Math.sin(k.a) * 40 * dt; } bits = bits.filter((k) => k.y < H + 20);
     for (const k of pops) k.t += dt;
     pops = pops.filter((k) => k.t < (k.gold ? 2 : 1));
   }
@@ -126,16 +152,30 @@ export function makePen(canvas, { onPick, onEat, top }) {
     c.fillStyle = '#6cc41c';
     for (let i = 0; i < W / 26; i++) { const x = ((i * .6180339) % 1) * W, y = hz + 24 + ((i * .7548777) % 1) * (H - hz - 40), s = 5 + (i % 4) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .6, y - s * 1.6); c.lineTo(x + s * 1.2, y); c.lineTo(x + s * 2, y - s * 1.2); c.lineTo(x + s * 2.4, y); c.fill(); }
   }
+  function lanes() {
+    const [a, b] = ends(), sq = 9;
+    track.pigs.forEach((p, i) => {
+      const l = lane(i), r = big(p), mine = track.pick === i;
+      c.fillStyle = mine ? '#ffe07a' : i % 2 ? '#e0a763' : '#d89a54'; c.beginPath(); c.roundRect(8, l.top + 2, W - 16, l.h - 4, 14); c.fill();
+      if (mine) { c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); }
+      const fx = b + r * .9; for (let y = 0; y < l.h - 6; y += sq) for (let k = 0; k < 2; k++) { c.fillStyle = (Math.round(y / sq) + k) % 2 ? '#fff' : INK; c.fillRect(Math.min(fx, W - 30) + k * sq, l.top + 3 + y, sq, Math.min(sq, l.h - 6 - y)); }
+      pig(c, p.x, p.y - Math.abs(Math.sin(p.step)) * r * .16 * (p.run > .04), r, { kind: p.data.kind, fat: p.fat * .6, mouth: p.mouth, blink: p.blink, look: p.look, step: p.step, squash: p.squash, crown: track.won === i, shades: p.data.kind === 'dev', mood: track.won >= 0 ? (track.won === i ? 'happy' : 'sad') : 'greedy' });
+      const fs = W < 640 ? 13.5 : clamp(l.h * .2, 14, 24), text = track.time > 0 || track.won >= 0 ? money(p.got) : '';
+      c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `${fs}px ${font}`; c.fillStyle = INK; const room = a - r * 1.5 - 20, name = [...p.data.symbol]; let s = name.join('');
+      while (c.measureText(s).width > room && name.length > 2) { name.pop(); s = name.join('') + '…'; }
+      c.fillText(s, 20, l.mid - (text ? fs * .6 : 0)); if (text) { c.fillStyle = '#7a2a00'; c.fillText(text, 20, l.mid + fs * .66); }
+    });
+  }
   function draw() {
-    c.clearRect(0, 0, W, H); grass();
-    const small = clamp(base * .2, 9, 14), all = [...pigs.map((p) => ({ y: p.y + big(p), p })), ...drops.map((k) => ({ y: k.to ? k.to.y + big(k.to) + 1 : k.y, k }))].sort((a, b) => a.y - b.y);
+    c.clearRect(0, 0, W, H); grass(); if (track) lanes();
+    const small = clamp(base * .2, 9, 14), all = [...(track ? [] : pigs).map((p) => ({ y: p.y + big(p), p })), ...drops.map((k) => ({ y: k.to ? k.to.y + big(k.to) + 1 : k.y, k }))].sort((a, b) => a.y - b.y);
     for (const { p, k } of all) {
       if (k?.apple) { c.fillStyle = 'rgba(20,40,0,.2)'; c.beginPath(); c.ellipse(k.x, k.y + small * .8, small, small * .36, 0, 0, 7); c.fill(); apple(c, k.x, k.y - k.z, small, k.spin); continue; }
       if (k) { coin(c, k.x, k.y - k.z, small * 1.2, k.spin); continue; }
       const r = big(p); if (r < 2) continue;
-      pig(c, p.x, p.y - Math.abs(Math.sin(p.step)) * r * .07, r, { fat: p.fat, mouth: p.mouth, blink: p.blink, look: p.look, step: p.step, squash: p.squash, crown: p.king, shades: p.data.kind === 'dev' && p.fat > .5, mood: ['holders', 'social', 'traders'].includes(p.data.kind) || !p.data.mint ? 'happy' : p.data.kind === 'nobody' ? 'sad' : 'greedy' });
+      pig(c, p.x, p.y - Math.abs(Math.sin(p.step)) * r * .07, r, { kind: p.data.kind, fat: p.fat, mouth: p.mouth, blink: p.blink, look: p.look, step: p.step, squash: p.squash, crown: p.king, shades: p.data.kind === 'dev', mood: ['holders', 'social', 'traders'].includes(p.data.kind) || !p.data.mint ? 'happy' : p.data.kind === 'nobody' ? 'sad' : 'greedy' });
     }
-    for (const p of pigs) if (p.grow > .6) tag(p);
+    if (!track) for (const p of pigs) if (p.grow > .6) tag(p);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const k of pops) {
       const life = k.gold ? 2 : 1, up = 1 - (1 - Math.min(1, k.t / life)) ** 2, fs = k.gold ? clamp(base * .5, 20, 34) : 20, y = k.p.y - big(k.p) * 1.35 - up * 34;
@@ -145,6 +185,7 @@ export function makePen(canvas, { onPick, onEat, top }) {
       c.fillStyle = k.gold ? '#ffc81e' : '#2b0a1c'; c.fillText(k.s, x, y + 1);
     }
     c.globalAlpha = 1;
+    for (const k of bits) { c.save(); c.translate(k.x, k.y); c.rotate(k.a); c.fillStyle = k.c; c.fillRect(-k.s / 2, -k.s * .3, k.s, k.s * .6 * Math.abs(Math.cos(k.a * 1.7)) + 1); c.restore(); }
   }
   function frame(t) { raf = requestAnimationFrame(frame); const dt = clamp((t - last) / 1000 || 0, 0, .05); last = t; move(dt); draw(); }
   function wake() {
@@ -155,9 +196,9 @@ export function makePen(canvas, { onPick, onEat, top }) {
   const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; hover = at(...spot(e)) || null; canvas.style.cursor = hover?.data.mint ? 'pointer' : 'default'; });
   canvas.addEventListener('pointerleave', () => { hover = null; });
-  canvas.addEventListener('click', (e) => { const [x, y] = spot(e), p = at(x, y); if (p) { p.squash = 1; onPick(p.data); } else if (y > hz && !still.matches) toss(x, y); });
+  canvas.addEventListener('click', (e) => { const [x, y] = spot(e), p = at(x, y); if (p) { p.squash = 1; onPick(p.data); } else if (track) onLane?.(track.pigs.findIndex((q, i) => y > lane(i).top && y < lane(i).top + lane(i).h)); else if (y > hz && !still.matches) toss(x, y); });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(canvas);
   document.addEventListener('visibilitychange', wake); still.addEventListener('change', wake); new ResizeObserver(size).observe(canvas);
   size();
-  return { set, add, fee, paid, wake, list: () => pigs.map((p) => p.data).filter((d) => d.mint) };
+  return { set, add, fee, paid, wake, race, feed, mark, graze, list: () => pigs.map((p) => p.data).filter((d) => d.mint) };
 }
