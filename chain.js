@@ -1,5 +1,5 @@
 // Everything that talks to the internet: Solana, DEX Screener for volume, GitHub for names.
-import * as F from './fees.js?v=1';
+import * as F from './fees.js?v=2';
 
 export function client(rpcUrl, fetcher = fetch) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -6,7 +6,7 @@ Paste a pump.fun coin and see who gets its creator fees.
 
 Every trade on a pump.fun coin pays a creator fee. It can go to one wallet, get split, go to a GitHub account or a charity pot, or go to the people holding the coin. The pig reads that live from pump.fun's own programs on Solana and shows you.
 
-- **The pen:** every pig is a real trending coin. The fatter the pig, the more fees in the last 24 hours.
+- **The pen:** every pig is a real trending coin. The fatter the pig, the more fees it could have eaten in the last 24 hours.
 - **The plate:** who gets paid, what share, whether it can still be changed, and what's waiting to be claimed.
 - **The game:** two real coins. Pick which one ate more.
 
@@ -14,7 +14,7 @@ No wallet connect, no sign in, no build step.
 
 ## What's exact and what's an estimate
 
-Who gets the fees, the split, the lock and the waiting amount are read from the chain. The 24 hour number is an estimate: volume from DEX Screener times the coin's creator fee rate, which moves with its market cap.
+Who gets the fees, the split, the lock and the waiting amount are read from the chain. The 24 hour number is a ceiling: volume from DEX Screener times the coin's creator fee rate. The real number is lower, because swaps that only pass through a coin pay it no creator fee, and the rate moves with market cap. `scripts/rate.mjs` checks the rate against real trades.
 
 Getting fees isn't shady by itself. It matters when it doesn't match what the coin promised. Nothing here is advice. Not made by pump.fun.
 

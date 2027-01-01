@@ -1,5 +1,5 @@
 name: Check the fee rate
-on: { workflow_dispatch: {}, push: { paths: [scripts/rate.mjs] } }
+on: { workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   rate:

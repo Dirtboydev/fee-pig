@@ -1,5 +1,5 @@
 // The pen: every pig is a real coin. Bigger pig, more fees eaten today. Tap grass to throw him a coin.
-import { pig, coin, fatness } from './pig.js?v=1';
+import { pig, coin, fatness } from './pig.js?v=2';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rand = (a, b) => a + Math.random() * (b - a);

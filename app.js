@@ -1,8 +1,8 @@
-import * as F from './fees.js?v=1';
-import { client } from './chain.js?v=1';
-import { makePen } from './pen.js?v=1';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=1';
-import { HELIUS_KEY } from './config.js?v=1';
+import * as F from './fees.js?v=2';
+import { client } from './chain.js?v=2';
+import { makePen } from './pen.js?v=2';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=2';
+import { HELIUS_KEY } from './config.js?v=2';
 
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
 const HOME = 'https://dirtboydev.github.io/fee-pig/';
@@ -64,7 +64,7 @@ function board() {
   }));
   $('postBoard').hidden = false;
 }
-$('postBoard').onclick = () => tweet(`fattest pigs on pump today\n\n${herd.slice(0, 5).map((c, i) => `${i + 1}. $${c.symbol} about ${F.usd(c.today)} in creator fees`).join('\n')}\n\nsee who's eating`);
+$('postBoard').onclick = () => tweet(`fattest pigs on pump today, by creator fees\n\n${herd.slice(0, 5).map((c, i) => `${i + 1}. $${c.symbol} up to ${F.usd(c.today)}`).join('\n')}\n\nsee who's eating`);
 
 /* ---------- one coin ---------- */
 let open = null, turn = 0, raf = 0;
@@ -93,7 +93,7 @@ function serve(c) {
     if (note) l.append(el('small', '', note));
     a.append(l, el('span', '', F.percent(x.bps))); li.append(bar, a); return li;
   }));
-  $('todayNote').textContent = c.today === null ? 'No volume found for the last 24 hours' : `eaten in the last 24 hours, about. Fee right now: ${F.percent(c.bps)}`;
+  $('todayNote').textContent = c.today === null ? 'No volume found for the last 24 hours' : `is the most it ate in 24 hours. Creator fee right now: ${F.percent(c.bps)}`;
   $('waitBox').hidden = c.waiting === undefined;
   if (c.waiting !== undefined) { $('wait').textContent = money(c.waiting, c); $('waitNote').textContent = c.kind === 'dev' && !c.shared ? 'waiting to be claimed, from every coin this wallet made' : c.kind === 'holders' || c.kind === 'traders' ? 'in the fee pot right now' : 'waiting to be paid out'; }
   $('change').textContent = changeable(c); $('proof').href = `https://solscan.io/account/${c.shared ? c.splitKey : c.list[0]?.address || c.curveKey}`;
@@ -127,7 +127,7 @@ $('coin').addEventListener('paste', () => setTimeout(() => { if (F.findAddress($
 
 /* ---------- sharing ---------- */
 const plain = (c) => ({ holders: 'the holders', traders: 'the traders', nobody: 'nobody', split: `${c.list.length} accounts, split`, dev: 'one wallet', social: c.list[0] && nameOf(c.list[0]) })[c.kind];
-$('post').onclick = () => { const c = open; tweet(`who's eating the fees on $${c.symbol}?\n\n${plain(c)}.${c.today ? ` about ${F.usd(c.today)} in the last 24 hours` : ''}${['dev', 'split', 'social'].includes(c.kind) ? `\n${c.locked ? 'locked in' : 'not locked, it can still change'}` : ''}`, `${HOME}?coin=${c.mint}`); };
+$('post').onclick = () => { const c = open; tweet(`who's eating the fees on $${c.symbol}?\n\n${plain(c)}.${c.today ? ` up to ${F.usd(c.today)} in the last 24 hours` : ''}${['dev', 'split', 'social'].includes(c.kind) ? `\n${c.locked ? 'locked in' : 'not locked, it can still change'}` : ''}`, `${HOME}?coin=${c.mint}`); };
 export function poster(c) {
   const cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = 1200; cv.height = 675;
   x.fillStyle = '#ff4f9e'; x.fillRect(0, 0, 1200, 675); x.fillStyle = '#7fd62b'; x.beginPath(); x.moveTo(0, 560); x.quadraticCurveTo(500, 500, 1200, 545); x.lineTo(1200, 675); x.lineTo(0, 675); x.fill();
@@ -135,7 +135,7 @@ export function poster(c) {
   pig(x, 930, 375, 165 + 40 * goal, { fat: goal, mood: ['dev', 'split'].includes(c.kind) ? 'greedy' : 'happy', shades: c.kind === 'dev' && goal > .5, look: [-.8, .1], mouth: .8 });
   const line = (t, px, y, w, color = INK) => { x.fillStyle = color; do x.font = `${px}px "Bagel Fat One"`; while (x.measureText(t).width > w && (px -= 3) > 18); x.fillText(t, 56, y); };
   line(`$${c.symbol}`, 62, 112, 620); line(verdict(c)[0], 100, 222, 640, '#fff');
-  if (c.today) { line(F.usd(c.today), 150, 400, 620); x.font = '700 28px Figtree'; x.fillText('in creator fees, last 24 hours (estimate)', 60, 446); }
+  if (c.today) { line(F.usd(c.today), 150, 400, 620); x.font = '700 28px Figtree'; x.fillText('most it ate in creator fees in 24 hours', 60, 446); }
   x.font = '700 28px Figtree'; x.fillStyle = INK; x.fillText(changeable(c).split('.')[0], 60, c.today ? 490 : 300); x.fillText('dirtboydev.github.io/fee-pig', 60, 638);
   return cv;
 }
@@ -162,7 +162,7 @@ function duel() {
 }
 function pick(i) {
   const won = pair[i].today >= pair[1 - i].today, cards = [...$('duel').children];
-  cards.forEach((q, n) => { q.disabled = true; q.classList.add(pair[n].today >= pair[1 - n].today ? 'win' : 'lose'); q.lastChild.textContent = `about ${F.usd(pair[n].today)}, ${who(pair[n]).toLowerCase()}`; });
+  cards.forEach((q, n) => { q.disabled = true; q.classList.add(pair[n].today >= pair[1 - n].today ? 'win' : 'lose'); q.lastChild.textContent = `up to ${F.usd(pair[n].today)}, ${who(pair[n]).toLowerCase()}`; });
   blip(won ? 'coin' : 'oink'); lastRun = streak; streak = won ? streak + 1 : 0; if (streak > best) { best = streak; store.set('fee-pig-best', best); }
   $('streak').textContent = streak; $('best').textContent = best;
   $('playNote').textContent = won ? 'You know your pigs.' : `Nope. $${pair[1 - i].symbol} ate more.${lastRun > 1 ? ` Your streak ended at ${lastRun}.` : ''}`;
