@@ -1,12 +1,12 @@
-import * as F from './fees.js?v=2';
-import { client } from './chain.js?v=2';
-import { makePen } from './pen.js?v=2';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=2';
-import { HELIUS_KEY } from './config.js?v=2';
+import * as F from './fees.js?v=3';
+import { client } from './chain.js?v=3';
+import { makePen } from './pen.js?v=3';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=3';
+import { HELIUS_KEY } from './config.js?v=3';
 
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
 const HOME = 'https://dirtboydev.github.io/fee-pig/';
-const net = client(`https://mainnet.helius-rpc.com/?api-key=${HELIUS_KEY}`);
+const net = client([`https://mainnet.helius-rpc.com/?api-key=${HELIUS_KEY}`, 'https://solana-rpc.publicnode.com', 'https://rpc.nodeflare.app/solana/public']);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
 const tweet = (text, url = HOME) => window.open(`https://x.com/intent/post?${new URLSearchParams({ text, url })}`, '_blank', 'noopener');
@@ -39,21 +39,21 @@ const changeable = (c) => (!['dev', 'split', 'social'].includes(c.kind) ? '' : c
 const money = (sol, c) => (c.solPrice ? F.usd(sol * c.solPrice) : `${sol.toFixed(sol < 10 ? 2 : 1)} SOL`);
 
 /* ---------- the pen ---------- */
-let eats = 0;
-const pen = makePen($('pen'), { onPick: (d) => { blip('oink'); if (d.mint) lookup(d.mint); }, onEat: () => { if (++eats % 2) blip('coin'); }, top: () => $('top').getBoundingClientRect().bottom - $('pen').getBoundingClientRect().top });
+let open = null, gulps = [];
+const pen = makePen($('pen'), { onPick: (d) => { blip('oink'); if (d.mint) lookup(d.mint); }, onEat: () => blip('coin'), top: () => $('top').getBoundingClientRect().bottom - $('pen').getBoundingClientRect().top });
 pen.set(Array.from({ length: 6 }, () => ({})));
 document.fonts.load('20px "Bagel Fat One"').then(pen.wake);
 
 let herd = [];
 const BAD = /nig|fag|hitler|nazi|rape|kike|epstein|porn|cum\b|pedo|retard/i;
-async function loadHerd() {
+async function loadHerd(again = true) {
   const seeds = ['9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', 'Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump', '8LfGm2V7n27JRxdNuJsWoWJxHCwtDGZUxU3SU1wpump', '2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump', 'CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump'];
   try {
     herd = (await net.coins(await net.busy(seeds))).filter((c) => !BAD.test(`${c.name} ${c.symbol}`));
     if (!herd.length) throw new Error('empty');
-  } catch { $('boardNote').textContent = 'He couldn’t load the trending coins. You can still paste one up top.'; $('playNote').textContent = 'The coins didn’t load, so there’s no game right now. Refresh to try again.'; return; }
+  } catch { if (again) return setTimeout(loadHerd, 4000, false); $('boardNote').textContent = 'He couldn’t load the trending coins. You can still paste one up top.'; $('playNote').textContent = 'The coins didn’t load, so there’s no game right now. Refresh to try again.'; return; }
   for (const c of herd) c.label = F.usd(c.today);
-  pen.set(herd); board(); duel();
+  pen.set(herd); if (open) pen.add(open); board(); duel(); watch();
 }
 function picture(url) { if (!url) return el('span', 'noimg'); const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.onerror = () => i.replaceWith(el('span', 'noimg')); i.src = url; return i; }
 function board() {
@@ -66,8 +66,38 @@ function board() {
 }
 $('postBoard').onclick = () => tweet(`fattest pigs on pump today, by creator fees\n\n${herd.slice(0, 5).map((c, i) => `${i + 1}. $${c.symbol} up to ${F.usd(c.today)}`).join('\n')}\n\nsee who's eating`);
 
+/* ---------- watching real fees land ---------- */
+// Every few seconds, look in each pot. If it grew, that much just got paid in, so drop it on the pig.
+let was = null, beat = 0, gap = 6000, total = 0;
+const live = (c) => { $('live').textContent = !c.solPrice || c.kind === 'nobody' ? '' : c.landed ? `${F.cents(c.landed)} landed since you opened this` : 'Watching the pot. New fees show up here.'; };
+function watch() { clearTimeout(beat); beat = setTimeout(look, was ? 300 : 0); }
+async function look() {
+  clearTimeout(beat);
+  const list = [...new Map([...(open ? [open] : []), ...pen.list()].map((c) => [c.mint, c])).values()];
+  if (!document.hidden && list.length) {
+    try {
+      const now = await net.pots(list);
+      if (now) {
+        for (const m of was ? F.changes(was, now) : []) {
+          const c = list.find((x) => x.mint === m.mint), v = Math.abs(m.sol) * (c?.solPrice || 0);
+          if (!c || v < .005) continue;
+          if (m.sol < 0) { pen.paid(c.mint, `${F.cents(v)} paid out`); continue; }
+          total += v; pen.fee(c.mint, v, `+${F.cents(v)}`);
+          if (open?.mint === c.mint) { open.landed += v; live(open); gulps.push(...Array.from({ length: Math.min(6, 1 + Math.round(Math.log2(1 + v))) }, (_, i) => performance.now() + i * 140)); blip('coin'); }
+        }
+        was = new Map([...(was || []), ...now]);
+        for (const k of was.keys()) if (!now.has(k)) was.delete(k);
+        $('hint').textContent = total ? `${F.cents(total)} in real fees since you got here` : 'Gold coins are real fees landing';
+      }
+      gap = 6000;
+    } catch { gap = Math.min(gap * 2, 60000); }
+  }
+  clearTimeout(beat); beat = setTimeout(look, gap);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) was = null; else if (herd.length || open) watch(); });
+
 /* ---------- one coin ---------- */
-let open = null, turn = 0, raf = 0;
+let turn = 0, raf = 0;
 const say = (t) => { $('status').textContent = t; };
 async function lookup(text) {
   const mint = F.findAddress(text), mine = ++turn;
@@ -96,10 +126,11 @@ function serve(c) {
   $('todayNote').textContent = c.today === null ? 'No volume found for the last 24 hours' : `is the most it ate in 24 hours. Creator fee right now: ${F.percent(c.bps)}`;
   $('waitBox').hidden = c.waiting === undefined;
   if (c.waiting !== undefined) { $('wait').textContent = money(c.waiting, c); $('waitNote').textContent = c.kind === 'dev' && !c.shared ? 'waiting to be claimed, from every coin this wallet made' : c.kind === 'holders' || c.kind === 'traders' ? 'in the fee pot right now' : 'waiting to be paid out'; }
+  $('promise').hidden = !c.x; if (c.x) $('promise').href = c.x;
   $('change').textContent = changeable(c); $('proof').href = `https://solscan.io/account/${c.shared ? c.splitKey : c.list[0]?.address || c.curveKey}`;
   if (!$('plate').open) $('plate').showModal();
   $('plate').scrollTop = 0; $('verdict').focus({ preventScroll: true });
-  history.replaceState(null, '', `?coin=${c.mint}`); pen.toss(14); feast(c);
+  history.replaceState(null, '', `?coin=${c.mint}`); c.label = F.usd(c.today || 0); c.landed = 0; live(c); pen.add(c); feast(c); watch();
 }
 function feast(c) {
   cancelAnimationFrame(raf);
@@ -108,13 +139,14 @@ function feast(c) {
   const goal = c.today ? fatness(c.today) : 0, fed = c.kind !== 'nobody' && c.today > 0, n = fed ? 8 + Math.round(goal * 26) : 0, t0 = performance.now(), T = 1700;
   const bits = Array.from({ length: n }, (_, i) => ({ at: i / n * T * .8, side: i % 2 ? 1 : -1, h: Math.random(), hit: false }));
   const mood = ['holders', 'traders', 'social'].includes(c.kind) ? 'happy' : c.kind === 'nobody' || !fed ? 'sad' : 'greedy';
-  let gulp = 0;
+  let gulp = 0; gulps = [];
   (function frame(now) {
     const t = still.matches ? 9999 : now - t0, k = Math.min(1, t / T), e = 1 - (1 - k) ** 3;
     x.clearRect(0, 0, W, H); x.fillStyle = '#6cc41c'; x.beginPath(); x.ellipse(W / 2, H * 1.02, W * .8, H * .3, 0, 0, 7); x.fill();
     gulp *= .9; const r = H * (.25 + .1 * goal * e), cy = H * .55;
-    pig(x, W / 2, cy, r, { fat: goal * e, mouth: k < 1 && fed ? .55 + .45 * Math.sin(t / 55) : 0, blink: k >= 1 && t % 3200 < 130 ? 1 : 0, step: k < 1 ? 0 : t / 600, squash: gulp, shades: k >= 1 && c.kind === 'dev' && goal > .5, crown: herd[0]?.mint === c.mint && k >= 1, mood, look: [Math.sin(t / 900) * .5, .2] });
-    for (const b of bits) { const p = (t - b.at) / 380; if (p < 0) continue; if (p >= 1) { if (!b.hit) { b.hit = true; gulp = 1; blip('coin'); } continue; } const sx = W / 2 + b.side * W * .6; drawCoin(x, sx + (W / 2 - sx) * p, H * (.1 + b.h * .3) + (cy + r * .55 - H * (.1 + b.h * .3)) * p - Math.sin(p * Math.PI) * 46, 11, t / 90); }
+    pig(x, W / 2, cy, r, { fat: goal * e, mouth: (k < 1 && fed) || bits.some((b) => !b.hit) ? .55 + .45 * Math.sin(t / 55) : 0, blink: k >= 1 && t % 3200 < 130 ? 1 : 0, step: k < 1 ? 0 : t / 600, squash: gulp, shades: k >= 1 && c.kind === 'dev' && goal > .5, crown: herd[0]?.mint === c.mint && k >= 1, mood, look: [Math.sin(t / 900) * .5, .2] });
+    while (gulps.length && gulps[0] <= now) { gulps.shift(); bits.push({ at: t, side: Math.random() < .5 ? 1 : -1, h: Math.random(), hit: false }); }
+    for (const b of bits) { const p = (t - b.at) / 380; if (p < 0) continue; if (p >= 1) { if (!b.hit) { b.hit = true; gulp = 1; if (k < 1) blip('coin'); } continue; } const sx = W / 2 + b.side * W * .6; drawCoin(x, sx + (W / 2 - sx) * p, H * (.1 + b.h * .3) + (cy + r * .55 - H * (.1 + b.h * .3)) * p - Math.sin(p * Math.PI) * 46, 11, t / 90); }
     $('today').textContent = c.today === null ? '—' : F.usd(c.today * e);
     if ($('plate').open && !still.matches) raf = requestAnimationFrame(frame);
   })(t0);
@@ -157,7 +189,7 @@ function duel() {
   do { a = pool[Math.random() * pool.length | 0]; b = pool[Math.random() * pool.length | 0]; } while ((a === b || Math.max(a.today, b.today) / Math.min(a.today, b.today) < 1.15 || (pair.includes(a) && pair.includes(b))) && ++tries < 80);
   if (a === b) b = pool.find((c) => c !== a);
   pair = [a, b]; $('again').hidden = true; $('postStreak').hidden = true; $('playNote').textContent = 'Two real coins. Pick the one with more fees today.';
-  $('duel').replaceChildren(...pair.map((c, i) => { const q = el('button'); q.type = 'button'; q.append(el('canvas'), el('b', '', `$${c.symbol}`), el('span', '', c.name)); q.onclick = () => pick(i); return q; }));
+  $('duel').replaceChildren(...pair.map((c, i) => { const q = el('button'); q.type = 'button'; q.append(el('canvas'), picture(c.image), el('b', '', `$${c.symbol}`), el('span', '', c.name)); q.onclick = () => pick(i); return q; }));
   for (const q of $('duel').children) stall(q.firstChild, .3, 0);
 }
 function pick(i) {

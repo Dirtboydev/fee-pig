@@ -1,103 +1,163 @@
-// The pen: every pig is a real coin. Bigger pig, more fees eaten today. Tap grass to throw him a coin.
-import { pig, coin, fatness } from './pig.js?v=2';
+// The pen. Every pig is a real coin with its own patch of grass. Gold coins only fall when a real
+// fee lands in that coin's pot. Apples are just for fun: tap the grass to throw some.
+import { pig, coin, apple, fatness } from './pig.js?v=3';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const rand = (a, b) => a + Math.random() * (b - a);
+const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function makePen(canvas, { onPick, onEat, top }) {
-  const c = canvas.getContext('2d');
-  let W = 0, H = 0, hz = 0, pigs = [], coins = [], pops = [], last = 0, raf = 0, hover = null, font = 'Bagel Fat One', seen = true, rain = 0;
+  const c = canvas.getContext('2d'), font = '"Bagel Fat One"';
+  let W = 0, H = 0, hz = 0, base = 40, cellW = 200, pigs = [], drops = [], pops = [], last = 0, raf = 0, hover = null, seen = true;
 
+  const room = () => (W < 380 ? 4 : W < 640 ? 6 : W < 1100 ? 8 : 12);
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2), b = canvas.getBoundingClientRect();
+    if (!b.width) return;
     W = b.width; H = b.height; canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
     hz = Math.min(H * .74, top() + 46);
-    for (const p of pigs) { p.x = Math.min(Math.max(p.x, 40), W - 40); p.y = Math.min(Math.max(p.y, hz + 40), H - 30); }
-    if (still.matches) draw(0);
+    if (pigs.length > room()) pigs.length = room();
+    settle(true); if (still.matches) draw();
   }
-  const base = () => Math.min(70, Math.max(34, Math.sqrt(W * (H - hz)) / 11));
-  const depth = (y) => .78 + .3 * (y - hz) / Math.max(1, H - hz);
-  const big = (p) => base() * (.52 + .95 * p.fat) * depth(p.y) * p.grow;
-
+  // Lay out patches so the pigs are as big as they can be without standing on each other.
+  function settle(jump) {
+    const n = pigs.length, h = H - hz - 66;
+    if (!n) return;
+    let cols = 1, best = 0;
+    for (let k = 1; k <= n; k++) { const s = Math.min(W / k * .285, h / Math.ceil(n / k) / (W < 640 ? 3.75 : 3.45)); if (s > best) { best = s; cols = k; } }
+    const rows = Math.ceil(n / cols), mid = (a) => Math.hypot(a.x - W / 2, (a.y - hz - h * .6) * 1.4);
+    base = Math.min(best, 74); cellW = W / cols;
+    const spots = Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols;
+      return { x: W * ((i % cols) + .5) / inRow + (inRow === cols && inRow > 2 ? (row % 2 ? 1 : -1) * cellW * .08 : 0), y: hz + 6 + h * (row + .5) / rows };
+    }).sort((a, b) => mid(a) - mid(b));
+    pigs.forEach((p, i) => { p.home = spots[i]; if (jump || p.x === undefined) { p.x = p.home.x; p.y = p.home.y; } p.tx = p.home.x; p.ty = p.home.y; });
+  }
+  const big = (p) => base * (.72 + .75 * p.fat) * p.grow * (hover === p ? 1.07 : 1);
+  function make(data, i) {
+    const p = { data, fat: data.today ? fatness(data.today) : .2, rest: rand(0, 4), step: 0, mouth: 0, blink: 0, next: rand(1, 5), squash: 0, grow: still.matches ? 1 : 0, born: i * .06, look: [0, 0], food: null, glow: 0 };
+    if (data.image) { const m = new Image(); m.onload = () => { p.face = m; if (still.matches) draw(); }; m.src = data.image; }
+    return p;
+  }
   function set(list) {
-    const n = Math.max(5, Math.min(list.length, W < 380 ? 5 : W < 640 ? 7 : W < 1100 ? 9 : 12));
-    pigs = list.slice(0, n).map((data, i) => ({
-      data, fat: data.today ? fatness(data.today) : .25, x: W * ((i * .618 + .12) % 1) * .86 + W * .07, y: hz + 50 + (H - hz - 90) * ((i * .37 + .2) % 1),
-      tx: 0, ty: 0, rest: rand(0, 3), step: rand(0, 6), mouth: 0, blink: 0, next: rand(1, 5), squash: 0, grow: still.matches ? 1 : 0, born: i * .07, king: i === 0 && !!data.today, chase: null,
-    }));
-    if (still.matches) draw(0);
+    pigs = list.slice(0, room()).map(make); if (pigs[0]?.data.today) pigs[0].king = true;
+    drops = drops.filter((k) => !k.to); pops = []; hover = null; settle(true); wake();
   }
-  function toss(x, y, n = 1) {
-    for (let i = 0; i < n; i++) {
-      const gy = Math.max(hz + 20, Math.min(H - 20, y + rand(-26, 26) * (n > 1)));
-      coins.push({ x: Math.max(16, Math.min(W - 16, x + rand(-70, 70) * (n > 1))), y: gy, z: gy + rand(0, 120), vz: 0, spin: rand(0, 6), down: false });
+  // A coin somebody pasted walks in and takes a spot.
+  function add(data) {
+    let p = pigs.find((q) => q.data.mint === data.mint);
+    if (!p) {
+      p = make(data, 0); p.guest = true;
+      const i = pigs.findLastIndex((q) => !q.king && !q.guest);
+      if (pigs.length < room() && pigs[0]?.data.mint) pigs.push(p);
+      else pigs[i < 0 ? pigs.length - 1 : i] = p;
+      settle(false);
     }
-    if (coins.length > 60) coins.splice(0, coins.length - 60);
+    p.glow = 1; wake();
   }
-  const at = (x, y) => pigs.slice().sort((a, b) => b.y - a.y).find((p) => { const r = big(p); return Math.hypot((x - p.x) / 1.2, y - p.y) < Math.max(r * 1.05, 24); });
+  // A real fee landed. Bigger fee, more coins.
+  function fee(mint, usd, label) {
+    const p = pigs.find((q) => q.data.mint === mint);
+    if (!p) return;
+    if (still.matches) { pops.push({ p, t: 0, s: label, gold: true }); draw(); setTimeout(() => { pops = []; draw(); }, 2500); return; }
+    if (document.hidden || !seen) return;
+    const n = clamp(Math.round(1 + Math.log2(1 + usd)), 1, 7);
+    for (let i = 0; i < n; i++) drops.push({ to: p, off: rand(-.6, .6), x: p.x, y: p.y, z: 280 + i * 70 + rand(0, 40), vz: 0, spin: rand(0, 6), say: i === n - 1 ? label : '' });
+  }
+  function paid(mint, label) { const p = pigs.find((q) => q.data.mint === mint); if (p && !still.matches) { p.squash = -1.6; pops.push({ p, t: 0, s: label }); } }
+  function toss(x, y) {
+    for (let i = 0; i < 3; i++) drops.push({ apple: true, x: clamp(x + rand(-46, 46), 16, W - 16), y: clamp(y + rand(-22, 22), hz + 20, H - 70), z: 150 + i * 50, vz: 0, spin: rand(-.4, .4) });
+    if (drops.length > 70) drops.splice(0, drops.length - 70);
+  }
+  const at = (x, y) => pigs.slice().sort((a, b) => b.y - a.y).find((p) => { const r = big(p); return Math.abs(x - p.x) < r * 1.25 && y > p.y - r * 1.15 && y < p.y + r * 1.75; });
 
   function move(dt) {
-    rain -= dt;
-    if (rain < 0 && pigs.some((p) => p.data.today)) { rain = rand(.7, 1.8); if (coins.length < 14) toss(rand(30, W - 30), rand(hz + 30, H - 30)); }
-    for (const k of coins) { k.spin += dt * 7; if (!k.down) { k.vz += 1500 * dt; k.z -= k.vz * dt; if (k.z <= 0) { k.z = 0; if (k.vz > 260) k.vz *= -.38; else { k.down = true; } } } }
+    const ease = (k) => Math.min(1, dt * k);
+    for (const k of drops) {
+      if (k.to) { k.x = k.to.x + k.off * big(k.to); k.y = k.to.y; k.spin += dt * 8; }
+      if (k.down) continue;
+      k.vz += (k.to ? 900 : 1500) * dt; k.z -= k.vz * dt;
+      if (k.z <= 0 && k.apple) { k.z = 0; if (k.vz > 240) k.vz *= -.36; else k.down = true; }
+    }
     for (const p of pigs) {
       if (p.born > 0) { p.born -= dt; continue; }
-      p.grow += (1 - p.grow) * Math.min(1, dt * 7);
-      const r = big(p);
-      if (!p.chase || !coins.includes(p.chase)) {
-        p.chase = null; let best = Math.min(W * .45, 300);
-        for (const k of coins) if (k.z < 60 && !pigs.some((q) => q !== p && q.chase === k)) { const d = Math.hypot(k.x - p.x, k.y - p.y) - r; if (d < best) { best = d; p.chase = k; } }
+      p.grow += (1 - p.grow) * ease(7); p.glow = Math.max(0, p.glow - dt / 2.5);
+      const r = big(p), gold = drops.find((k) => k.to === p);
+      if (!drops.includes(p.food)) {
+        p.food = null; let best = Math.max(190, cellW);
+        if (!gold) for (const k of drops) if (k.apple && k.z < 50 && !pigs.some((q) => q !== p && q.food === k)) { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < best) { best = d; p.food = k; } }
       }
-      let speed = 26;
-      if (p.chase) { p.tx = p.chase.x; p.ty = p.chase.y - r * .25; speed = 128 - 46 * p.fat; p.rest = 0; }
-      else if (p.rest > 0) { p.rest -= dt; speed = 0; }
-      else if (Math.hypot(p.tx - p.x, p.ty - p.y) < 8 || !p.tx) { p.tx = rand(50, W - 50); p.ty = rand(hz + 46, H - 110); p.rest = rand(.5, 3); }
-      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy) || 1;
-      if (speed && hover !== p) { const go = Math.min(speed * dt, d); p.x += dx / d * go; p.y += dy / d * go; p.step += dt * (speed > 60 ? 15 : 7); }
-      p.look = [Math.max(-1, Math.min(1, dx / 90)), Math.max(-1, Math.min(1, dy / 90))];
-      const close = p.chase && Math.hypot(p.chase.x - p.x, p.chase.y - p.y) < r * .95;
-      p.mouth += ((p.chase && d < r * 2.4 ? 1 : 0) - p.mouth) * Math.min(1, dt * 12);
-      if (close && p.chase.z < r) { coins.splice(coins.indexOf(p.chase), 1); p.chase = null; p.squash = 1; pops.push({ x: p.x, y: p.y - r * 1.2, t: 0, s: ['nom', 'chomp', 'oink', 'mine'][Math.random() * 4 | 0] }); onEat?.(); }
-      p.squash *= Math.exp(-dt * 7);
-      p.next -= dt; p.blink = p.next < .13 ? 1 : 0; if (p.next < 0) p.next = rand(2, 6);
-      for (const q of pigs) if (q !== p) { const gx = p.x - q.x, gy = p.y - q.y, g = Math.hypot(gx, gy) || 1, need = (r + big(q)) * 1.28; if (g < need) { const f = (need - g) * Math.min(1, dt * 6) * .5; p.x += gx / g * f; p.y += gy / g * f; } }
-      p.x = Math.max(r, Math.min(W - r, p.x)); p.y = Math.max(hz + r * .7, Math.min(H - r * 1.3 - 62, p.y));
+      let speed = 20;
+      if (gold) speed = 0;
+      else if (p.food) { p.tx = p.food.x; p.ty = p.food.y - r * .55; speed = 170 - 50 * p.fat; p.rest = .4; }
+      else if (Math.hypot(p.x - p.home.x, p.y - p.home.y) > cellW * .3) { p.tx = p.home.x; p.ty = p.home.y; speed = 60; }
+      else if (p.rest > 0) { p.rest -= dt; speed = 0; if (p.rest <= 0) { p.tx = p.home.x + rand(-.16, .16) * cellW; p.ty = p.home.y + rand(-12, 12); } }
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+      if (speed && hover !== p) {
+        if (d < 4) { if (!p.food) p.rest = rand(1.5, 6); }
+        else { const go = Math.min(speed * dt, d); p.x += dx / d * go; p.y += dy / d * go; p.step += dt * (speed > 50 ? 15 : 7); }
+      }
+      const eye = gold || p.food, lx = eye ? (eye.x - p.x) / 60 : speed ? dx / 60 : 0, ly = eye ? (eye.y - eye.z - p.y) / 80 : 0;
+      p.look[0] += (clamp(lx, -1, 1) - p.look[0]) * ease(8); p.look[1] += (clamp(ly, -1, 1) - p.look[1]) * ease(8);
+      p.mouth += ((gold || (p.food && d < r * 1.6) ? 1 : 0) - p.mouth) * ease(12);
+      for (const k of drops.slice()) {
+        if (!(k.to === p && k.z < -r * .25) && !(k === p.food && k.z < r && d < 16 + r * .3)) continue;
+        drops.splice(drops.indexOf(k), 1); p.squash = 1;
+        if (k.to) { p.glow = 1; onEat?.(); if (k.say) pops.push({ p, t: 0, s: k.say, gold: true }); } else pops.push({ p, t: 0, s: ['nom', 'chomp', 'oink', 'mine'][Math.random() * 4 | 0] });
+      }
+      p.squash *= Math.exp(-dt * 7); p.next -= dt; p.blink = p.next < .13 ? 1 : 0; if (p.next < 0) p.next = rand(2, 6);
+      for (const q of pigs) if (q !== p) { const gx = p.x - q.x, gy = p.y - q.y, g = Math.hypot(gx, gy) || 1, need = (r + big(q)) * 1.05; if (g < need) { const m = (need - g) * ease(5) * .5; p.x += gx / g * m; p.y += gy / g * m; } }
+      p.x = clamp(p.x, r * 1.25, W - r * 1.25); p.y = clamp(p.y, hz + r * .55, H - 62 - r * 1.3);
     }
     for (const k of pops) k.t += dt;
-    pops = pops.filter((k) => k.t < .8);
+    pops = pops.filter((k) => k.t < (k.gold ? 2 : 1));
+  }
+  function tag(p) {
+    const d = p.data; if (!d.symbol) return;
+    const r = big(p), fs = clamp(base * .29, 13, 20), y = p.y + r * 1.16 + fs, pic = p.face ? fs * 1.5 : 0, lit = p.glow > 0;
+    c.font = `${fs}px ${font}`; c.textBaseline = 'middle'; c.textAlign = 'left';
+    const a = [...d.symbol].length > 11 ? `${[...d.symbol].slice(0, 10).join('')}…` : d.symbol, wa = c.measureText(a).width;
+    const w = wa + c.measureText(d.label).width + pic + (pic ? 24 : 26), x = clamp(p.x - w / 2, 4, W - w - 4), tx = x + (pic ? pic + 8 : 10);
+    c.fillStyle = lit ? '#ffc81e' : '#2b0a1c'; c.beginPath(); c.roundRect(x, y - fs * .9, w, fs * 1.8, fs * .9); c.fill();
+    if (pic) { c.save(); c.beginPath(); c.arc(x + fs * .9, y, pic / 2, 0, 7); c.clip(); c.drawImage(p.face, x + fs * .9 - pic / 2, y - pic / 2, pic, pic); c.restore(); }
+    c.fillStyle = lit ? '#2b0a1c' : '#fff'; c.fillText(a, tx, y + 1); c.fillStyle = lit ? '#2b0a1c' : '#ffc81e'; c.fillText(d.label, tx + wa + 7, y + 1);
+  }
+  function grass() {
+    c.fillStyle = '#7fd62b'; c.beginPath(); c.moveTo(0, hz); c.quadraticCurveTo(W * .3, hz - 34, W * .62, hz - 6); c.quadraticCurveTo(W * .84, hz + 12, W, hz - 16); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+    c.fillStyle = '#6cc41c';
+    for (let i = 0; i < W / 26; i++) { const x = ((i * .6180339) % 1) * W, y = hz + 24 + ((i * .7548777) % 1) * (H - hz - 40), s = 5 + (i % 4) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .6, y - s * 1.6); c.lineTo(x + s * 1.2, y); c.lineTo(x + s * 2, y - s * 1.2); c.lineTo(x + s * 2.4, y); c.fill(); }
   }
   function draw() {
-    c.clearRect(0, 0, W, H);
-    c.fillStyle = '#7fd62b'; c.beginPath(); c.moveTo(0, hz); c.quadraticCurveTo(W * .3, hz - 34, W * .62, hz - 6); c.quadraticCurveTo(W * .84, hz + 12, W, hz - 16); c.lineTo(W, H); c.lineTo(0, H); c.fill();
-    c.fillStyle = '#6cc41c'; for (let i = 0; i < W / 26; i++) { const x = ((i * .6180339) % 1) * W, y = hz + 24 + ((i * .7548777) % 1) * (H - hz - 40), s = 5 + (i % 4) * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .6, y - s * 1.6); c.lineTo(x + s * 1.2, y); c.lineTo(x + s * 2, y - s * 1.2); c.lineTo(x + s * 2.4, y); c.fill(); }
-    const all = [...pigs.map((p) => ({ y: p.y + big(p), p })), ...coins.map((k) => ({ y: k.y, k }))].sort((a, b) => a.y - b.y);
-    const tags = [];
+    c.clearRect(0, 0, W, H); grass();
+    const small = clamp(base * .2, 9, 14), all = [...pigs.map((p) => ({ y: p.y + big(p), p })), ...drops.map((k) => ({ y: k.to ? k.to.y + big(k.to) + 1 : k.y, k }))].sort((a, b) => a.y - b.y);
     for (const { p, k } of all) {
-      if (k) { c.fillStyle = 'rgba(20,40,0,.2)'; c.beginPath(); c.ellipse(k.x, k.y + 9, 10, 4, 0, 0, 7); c.fill(); coin(c, k.x, k.y - k.z, 11, k.down ? .0 : k.spin); continue; }
+      if (k?.apple) { c.fillStyle = 'rgba(20,40,0,.2)'; c.beginPath(); c.ellipse(k.x, k.y + small * .8, small, small * .36, 0, 0, 7); c.fill(); apple(c, k.x, k.y - k.z, small, k.spin); continue; }
+      if (k) { coin(c, k.x, k.y - k.z, small * 1.2, k.spin); continue; }
       const r = big(p); if (r < 2) continue;
-      pig(c, p.x, p.y - Math.abs(Math.sin(p.step)) * r * .07, r * (hover === p ? 1.08 : 1), { fat: p.fat, mouth: p.mouth, blink: p.blink, look: p.look, step: p.step, squash: p.squash, crown: p.king, shades: p.data.kind === 'dev' && p.fat > .5, mood: p.data.kind === 'holders' || p.data.kind === 'social' ? 'happy' : 'greedy' });
-      if (!p.data.symbol) continue;
-      tags.push([p, r]);
+      pig(c, p.x, p.y - Math.abs(Math.sin(p.step)) * r * .07, r, { fat: p.fat, mouth: p.mouth, blink: p.blink, look: p.look, step: p.step, squash: p.squash, crown: p.king, shades: p.data.kind === 'dev' && p.fat > .5, mood: ['holders', 'social', 'traders'].includes(p.data.kind) || !p.data.mint ? 'happy' : p.data.kind === 'nobody' ? 'sad' : 'greedy' });
     }
-    for (const [p, r] of tags) {
-      const a = `$${p.data.symbol.slice(0, 12)}`, fs = Math.max(13, Math.min(20, r * .36)), y = p.y + r * 1.18 + 8;
-      c.font = `${fs}px "${font}"`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      const b = p.data.label, wa = c.measureText(a).width, wb = c.measureText(b).width, w = wa + wb + 26, px = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, p.x));
-      c.fillStyle = '#2b0a1c'; c.beginPath(); c.roundRect(px - w / 2, y - fs * .8, w, fs * 1.6, fs * .8); c.fill();
-      c.textAlign = 'left'; c.fillStyle = '#fff'; c.fillText(a, px - w / 2 + 10, y + 1); c.fillStyle = '#ffc81e'; c.fillText(b, px - w / 2 + 16 + wa, y + 1);
+    for (const p of pigs) if (p.grow > .6) tag(p);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const k of pops) {
+      const life = k.gold ? 2 : 1, up = 1 - (1 - Math.min(1, k.t / life)) ** 2, fs = k.gold ? clamp(base * .5, 20, 34) : 20, y = k.p.y - big(k.p) * 1.35 - up * 34;
+      c.globalAlpha = clamp((life - k.t) * 3, 0, 1); c.font = `${fs}px ${font}`;
+      const w = c.measureText(k.s).width + fs * .9, x = clamp(k.p.x, w / 2 + 4, W - w / 2 - 4);
+      if (k.gold) { c.fillStyle = '#2b0a1c'; c.beginPath(); c.roundRect(x - w / 2, y - fs * .75, w, fs * 1.5, fs * .5); c.fill(); }
+      c.fillStyle = k.gold ? '#ffc81e' : '#2b0a1c'; c.fillText(k.s, x, y + 1);
     }
-    c.textAlign = 'center';
-    for (const k of pops) { c.globalAlpha = 1 - k.t / .8; c.font = `20px "${font}"`; c.fillStyle = '#2b0a1c'; c.fillText(k.s, k.x, k.y - k.t * 40); c.globalAlpha = 1; }
+    c.globalAlpha = 1;
   }
-  function frame(t) { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; move(dt); draw(); }
-  const wake = () => { cancelAnimationFrame(raf); if (still.matches) { for (const p of pigs) { p.grow = 1; p.born = 0; } draw(); } else if (seen && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  function frame(t) { raf = requestAnimationFrame(frame); const dt = clamp((t - last) / 1000 || 0, 0, .05); last = t; move(dt); draw(); }
+  function wake() {
+    cancelAnimationFrame(raf);
+    if (still.matches) { for (const p of pigs) { p.grow = 1; p.born = 0; } drops = []; draw(); } else if (seen && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
 
   const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; hover = at(...spot(e)) || null; canvas.style.cursor = hover?.data.mint ? 'pointer' : 'default'; });
   canvas.addEventListener('pointerleave', () => { hover = null; });
-  canvas.addEventListener('click', (e) => { const [x, y] = spot(e), p = at(x, y); if (p) { p.squash = 1; onPick(p.data); } else if (y > hz) toss(x, y, 6); });
+  canvas.addEventListener('click', (e) => { const [x, y] = spot(e), p = at(x, y); if (p) { p.squash = 1; onPick(p.data); } else if (y > hz && !still.matches) toss(x, y); });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(canvas);
   document.addEventListener('visibilitychange', wake); still.addEventListener('change', wake); new ResizeObserver(size).observe(canvas);
   size();
-  return { set, toss: (n) => toss(W / 2, hz + (H - hz) * .5, n), wake, count: () => pigs.length, where: () => pigs.map((p) => ({ x: p.x, y: p.y, mint: p.data.mint })) };
+  return { set, add, fee, paid, wake, list: () => pigs.map((p) => p.data).filter((d) => d.mint) };
 }

@@ -13,6 +13,11 @@ export function coin(c, x, y, r, spin = 0) {
   c.scale(s, 1); c.strokeStyle = DARK; c.lineWidth = r * .16; c.beginPath(); c.arc(0, 0, r * .62, 0, 7); c.stroke();
   c.restore();
 }
+export function apple(c, x, y, r, tilt = 0) {
+  c.save(); c.translate(x, y); c.rotate(tilt); c.lineWidth = Math.max(2, r * .2); c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round';
+  c.fillStyle = '#e8213b'; c.beginPath(); c.moveTo(0, -r * .5); c.bezierCurveTo(r * .5, -r * 1.05, r * 1.25, -r * .5, r * .95, r * .25); c.bezierCurveTo(r * .75, r * .95, r * .3, r * 1.05, 0, r * .8); c.bezierCurveTo(-r * .3, r * 1.05, -r * .75, r * .95, -r * .95, r * .25); c.bezierCurveTo(-r * 1.25, -r * .5, -r * .5, -r * 1.05, 0, -r * .5); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(0, -r * .5); c.lineTo(r * .18, -r * 1.15); c.stroke(); c.restore();
+}
 // x,y is the middle of the body. r is its size. fat 0..1 makes him wider.
 export function pig(c, x, y, r, o = {}) {
   const { fat = .4, mouth = 0, blink = 0, look = [0, 0], step = 0, squash = 0, mood = 'greedy', shades = false, crown = false, nose = 1, legs = true, shadow = true, body = PINK } = o;
