@@ -193,7 +193,7 @@ export function changes(before, after) {
 /* ---------- words ---------- */
 export const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const percent = (bps) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
-export const cents = (n) => (n < .995 ? `${Math.max(1, Math.round(n * 100))}¢` : n < 100 ? `$${n.toFixed(2)}` : usd(n));
+export const cents = (n) => (n < .995 ? `${n > 0 ? Math.max(1, Math.round(n * 100)) : 0}¢` : n < 100 ? `$${n.toFixed(2)}` : usd(n));
 export function usd(n) {
   if (n > 0 && n < 1) return 'under $1';
   if (n < 1e4) return `$${Math.round(n).toLocaleString('en-US')}`;

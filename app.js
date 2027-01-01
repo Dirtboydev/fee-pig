@@ -1,8 +1,8 @@
-import * as F from './fees.js?v=7';
-import { client } from './chain.js?v=7';
-import { makePen } from './pen.js?v=7';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=7';
-import { HELIUS_KEY } from './config.js?v=7';
+import * as F from './fees.js?v=8';
+import { client } from './chain.js?v=8';
+import { makePen } from './pen.js?v=8';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=8';
+import { HELIUS_KEY } from './config.js?v=8';
 
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
 const HOME = 'https://dirtboydev.github.io/fee-pig/';

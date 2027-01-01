@@ -44,4 +44,4 @@ test('a fee landing, a payout, and one wallet feeding from two coins', () => {
   assert.deepEqual(F.changes(b, b), []);
   const sweep = new Map([['A', p(0, 6, 'v')]]); assert.deepEqual(F.changes(new Map([['A', p(1, 5, 'v')]]), sweep), [], 'moving fees between pots is not a new fee');
 });
-test('small money', () => assert.deepEqual([.004, .5, 3.1, 250].map(F.cents), ['1¢', '50¢', '$3.10', '$250']));
+test('small money', () => assert.deepEqual([0, .004, .5, 3.1, 250].map(F.cents), ['0¢', '1¢', '50¢', '$3.10', '$250']));
