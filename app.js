@@ -203,7 +203,7 @@ export function poster(c) {
   const line = (t, px, y, w, color = INK) => { x.fillStyle = color; do x.font = `${px}px "Bagel Fat One"`; while (x.measureText(t).width > w && (px -= 3) > 18); x.fillText(t, 56, y); };
   line(`$${c.symbol}`, 62, 112, 620); line(verdict(c)[0], 100, 222, 640, '#fff');
   if (c.today) { line(F.usd(c.today), 150, 400, 620); x.font = '700 28px Figtree'; x.fillText('most it ate in creator fees in 24 hours', 60, 446); }
-  x.font = '700 28px Figtree'; x.fillStyle = INK; x.fillText(changeable(c).split('.')[0], 60, c.today ? 490 : 300); x.fillText('dirtboydev.github.io/fee-pig', 60, 638);
+  x.font = '700 28px Figtree'; x.fillStyle = INK; x.fillText(changeable(c).split('.')[0], 60, c.today ? 490 : 300); x.fillText('@FeePigsol', 60, 638);
   if (said) {
     const e = explain(c, said), t = STAMP[e.answer]; x.save(); x.translate(820, 566); x.rotate(-.07); let px = 70; do x.font = `${px}px "Bagel Fat One"`; while (x.measureText(t).width > 560 && (px -= 2));
     const w = x.measureText(t).width + 56; x.fillStyle = '#fff'; x.beginPath(); x.roundRect(-w / 2, -52, w, 104, 20); x.fill(); x.lineWidth = 9; x.strokeStyle = { yes: '#157a2c', part: '#8a4b00', trust: '#b3125f', no: '#c21515' }[e.answer]; x.stroke(); x.fillStyle = x.strokeStyle; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 4); x.restore();
@@ -222,7 +222,7 @@ function photo(order, pick) {
     text(o.c.symbol, '34px "Bagel Fat One"', 36, m - 2, INK, 210); text(o.v ? F.cents(o.v) : 'nothing', '28px "Bagel Fat One"', 36, m + 32, '#7a2a00');
     pig(x, 320 + 730 * (top.v ? o.v / top.v : 0), m - 6, h * .31, { kind: o.c.kind, fat: .3, shades: o.c.kind === 'dev', crown: o === top, mood: o === top ? 'happy' : 'sad' });
   });
-  text(`dirtboydev.github.io/fee-pig${pick >= 0 ? '     Gold lane was my pick.' : ''}`, '700 28px Figtree', 44, 646); return cv;
+  text(`@FeePigsol${pick >= 0 ? '     Gold lane was my pick.' : ''}`, '700 28px Figtree', 44, 646); return cv;
 }
 $('save').onclick = () => share(poster(open), `fee-pig-${open.symbol.replace(/\W/g, '') || 'coin'}`);
 async function share(cv, name) {
