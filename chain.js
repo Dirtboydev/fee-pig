@@ -1,5 +1,5 @@
 // Everything that talks to the internet: Solana, DEX Screener for volume, GitHub for names.
-import * as F from './fees.js?v=12';
+import * as F from './fees.js?v=14';
 
 export function client(rpcUrls, fetcher = fetch) {
   const urls = [].concat(rpcUrls);

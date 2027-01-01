@@ -1,8 +1,8 @@
-import * as F from './fees.js?v=12';
-import { client } from './chain.js?v=12';
-import { makePen } from './pen.js?v=12';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=12';
-import { HELIUS_KEY } from './config.js?v=12';
+import * as F from './fees.js?v=14';
+import { client } from './chain.js?v=14';
+import { makePen } from './pen.js?v=14';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=14';
+import { HELIUS_KEY } from './config.js?v=14';
 
 const q = new URLSearchParams(location.search), asked = q.get('coin');
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -255,7 +255,7 @@ function lineup() {
   const id = ++run; racers = list; clearTimeout(beat); was = null;
   document.body.classList.add('racing'); $('ask').hidden = true; $('race').hidden = false; $('hud').hidden = true; $('ended').hidden = true; $('picks').hidden = false; $('clock').hidden = true; score();
   banner(guest ? `${guest.symbol} is racing.` : 'Pick a pig.', `${guest ? 'Pick a pig. ' : ''}Whoever eats the most real fees in ${SECONDS} seconds wins. Long shots are worth more.`);
-  $('picks').replaceChildren(...racers.map((c, i) => { const b = el('button'); b.type = 'button'; b.append(el('b', '', c.symbol), el('span', '', c.worth === 1 ? 'worth 1 point' : `worth ${c.worth} points`)); b.dataset.kind = c.kind; b.onclick = () => go(id, i); return b; }));
+  $('picks').replaceChildren(...racers.map((c, i) => { const b = el('button'); b.type = 'button'; b.append(picture(c.image), el('b', '', c.symbol), el('span', '', c.worth === 1 ? '1 point' : `${c.worth} points`)); b.dataset.kind = c.kind; b.onclick = () => go(id, i); return b; }));
   pen.race(racers); scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); $('raceBig').focus({ preventScroll: true });
 }
 function leave() { run++; racers = []; guest = null; if (location.search) history.replaceState(null, '', location.pathname); document.body.classList.remove('racing'); $('ask').hidden = false; $('race').hidden = true; $('hud').hidden = false; pen.graze(); was = null; watch(); }

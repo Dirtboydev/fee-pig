@@ -1,6 +1,6 @@
 // The pen. Every pig is a real coin with its own patch of grass. Gold coins only fall when a real
 // fee lands in that coin's pot. Apples are just for fun: tap the grass to throw some.
-import { pig, coin, apple, fatness, INK } from './pig.js?v=12';
+import { pig, coin, apple, fatness, INK } from './pig.js?v=14';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -41,22 +41,22 @@ export function makePen(canvas, { onPick, onEat, onLane, money, top }) {
   }
   /* The race: four lanes. A pig's place on the track is its real fees against the leader's. */
   const lane = (i) => { const top = hz + 14, h = (H - 12 - top) / track.pigs.length; return { top: top + h * i, h, mid: top + h * (i + .5) }; };
-  const ends = () => [clamp(W * .2, W < 360 ? 124 : 148, 230), W - clamp(W * .09, 46, 110)];
+  const ends = () => [W < 360 ? 126 : W < 640 ? 152 : W < 900 ? 236 : 350, W - clamp(W * .09, 46, 110)];
   function race(list) {
-    track = { pigs: list.map((d) => ({ ...make(d, 0), born: 0, grow: 1, got: 0, at: 0, x: 0, y: 0 })), pick: -1, won: -1, time: 0 }; drops = []; pops = []; bits = []; hover = null; size(); place(0); wake(); draw();
+    track = { pigs: list.map((d) => Object.assign(make(d, 0), { born: 0, grow: 1, got: 0, at: 0, x: 0, y: 0 })), pick: -1, won: -1, time: 0 }; drops = []; pops = []; bits = []; hover = null; size(); place(0); wake(); draw();
   }
   function place(dt) {
     const [a, b] = ends(), lead = Math.max(...track.pigs.map((p) => p.got));
     track.pigs.forEach((p, i) => {
       const goal = lead > 0 ? p.got / lead * track.time : 0, gap = goal - p.at, l = lane(i);
       p.at += dt ? gap * Math.min(1, dt * 1.6) : gap * (still.matches ? 1 : 0); p.run = dt ? clamp(gap * 9, 0, 1) : 0;
-      p.step += dt * (p.run > .04 ? 9 + 12 * p.run : 0); p.x = a + (b - a) * clamp(p.at, 0, 1); p.y = l.mid - l.h * .03;
+      p.step += dt * (p.run > .04 ? 9 + 12 * p.run : 0); p.x = a + (b - a) * clamp(p.at, 0, 1); p.y = l.mid - l.h * .07;
     });
   }
   const mark = (o) => { if (track) { Object.assign(track, o); if (o.won >= 0 && o.won === track.pick && !still.matches) bits = Array.from({ length: 90 }, (_, i) => ({ x: rand(0, W), y: hz - rand(0, H * .6), v: rand(160, 340), s: rand(6, 12), a: rand(0, 6), c: ['#ffc81e', '#ff6fb0', '#b892ff', '#6cc4ff', '#ff9f43', '#fff'][i % 6] })); if (still.matches) { place(0); draw(); } } };
   const feed = (mint, usd) => { const p = track?.pigs.find((q) => q.data.mint === mint); if (p) p.got += usd; };
   function graze() { track = null; drops = []; pops = []; bits = []; size(); wake(); }
-  const big = (p) => (track ? Math.min(lane(0).h * .31, W < 640 ? 32 : 58) : base * (.72 + .75 * p.fat) * p.grow * (hover === p ? 1.07 : 1));
+  const big = (p) => (track ? Math.min(lane(0).h * .31, W < 360 ? 30 : W < 640 ? 38 : 58) : base * (.72 + .75 * p.fat) * p.grow * (hover === p ? 1.07 : 1));
   function make(data, i) {
     const p = { data, fat: data.today ? fatness(data.today) : .2, rest: rand(0, 4), step: 0, mouth: 0, blink: 0, next: rand(1, 5), squash: 0, grow: still.matches ? 1 : 0, born: i * .06, look: [0, 0], food: null, glow: 0 };
     if (data.image) { const m = new Image(); m.onload = () => { p.face = m; if (still.matches) draw(); }; m.src = data.image; }
@@ -166,10 +166,15 @@ export function makePen(canvas, { onPick, onEat, onLane, money, top }) {
       const fx = b + r * .9; for (let y = 0; y < l.h - 6; y += sq) for (let k = 0; k < 2; k++) { c.fillStyle = (Math.round(y / sq) + k) % 2 ? '#fff' : INK; c.fillRect(Math.min(fx, W - 30) + k * sq, l.top + 3 + y, sq, Math.min(sq, l.h - 6 - y)); }
       if (p.run > .08) for (let k = 0; k < 4; k++) { const t = (p.step * .16 + k / 4) % 1; c.fillStyle = `rgba(255,255,255,${.55 * (1 - t) * p.run})`; c.beginPath(); c.arc(p.x - r * (1.2 + t * 1.5), p.y + r * (1 - t * .5), r * (.1 + .2 * t), 0, 7); c.fill(); }
       pig(c, p.x, p.y - Math.abs(Math.sin(p.step)) * r * .16 * (p.run > .04), r, { kind: p.data.kind, fat: p.fat * .6, mouth: p.mouth, blink: p.blink, look: p.look, step: p.step, squash: p.squash, crown: track.won === i, shades: p.data.kind === 'dev', mood: track.won >= 0 ? (track.won === i ? 'happy' : 'sad') : 'greedy' });
-      const fs = W < 640 ? 13.5 : clamp(l.h * .2, 14, 24), text = track.time > 0 || track.won >= 0 ? money(p.got) : '';
-      c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `${fs}px ${font}`; c.fillStyle = INK; const room = a - r * 1.5 - 20, name = [...p.data.symbol]; let s = name.join('');
+      let fs = W < 360 ? 14 : W < 640 ? 16 : clamp(l.h * .2, 16, 26), text = track.time > 0 || track.won >= 0 ? money(p.got) : '';
+      c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `${fs}px ${font}`; c.fillStyle = INK; const side = W >= 900 && p.face ? fs * 2.3 : 0, lx = 20 + (side ? side + 12 : 0), room = a - r * 1.4 - lx, name = [...p.data.symbol]; let s = name.join('');
+      while (c.measureText(s).width > room && fs > 11.5) { fs -= .5; c.font = `${fs}px ${font}`; }
       while (c.measureText(s).width > room && name.length > 2) { name.pop(); s = name.join('') + '…'; }
-      c.fillText(s, 20, l.mid - (text ? fs * .6 : 0)); if (text) { c.fillStyle = '#7a2a00'; c.fillText(text, 20, l.mid + fs * .66); }
+      const tall = !side && p.face && l.h > 108, pic = side || (tall ? 34 : 0), cy = tall ? l.mid + 20 : l.mid;
+      if (pic) { const px = 20 + pic / 2, py = tall ? l.mid - 24 : l.mid; c.save(); c.beginPath(); c.arc(px, py, pic / 2, 0, 7); c.clip(); c.drawImage(p.face, px - pic / 2, py - pic / 2, pic, pic); c.restore(); c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.arc(px, py, pic / 2, 0, 7); c.stroke(); }
+      c.fillText(s, lx, cy - (text ? fs * .6 : 0)); if (text) { c.fillStyle = '#7a2a00'; c.fillText(text, lx, cy + fs * .66); }
+      // What place he's in, once somebody has eaten.
+      if (track.time > 0 && p.got > 0) { const n = 1 + track.pigs.filter((q) => q.got > p.got).length, t = ['1st', '2nd', '3rd', '4th'][n - 1], f2 = W < 640 ? 15 : 20; c.font = `${f2}px ${font}`; c.textAlign = 'center'; const bw = c.measureText(t).width + 16, bx = clamp(p.x, a, b - bw * .2), by = l.top + l.h - f2 * .95; c.fillStyle = n === 1 ? '#ffc81e' : '#fff'; c.beginPath(); c.roundRect(bx - bw / 2, by - f2 * .72, bw, f2 * 1.44, f2 * .5); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); c.fillStyle = INK; c.fillText(t, bx, by + 1); }
     });
   }
   function draw() {
