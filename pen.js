@@ -21,7 +21,7 @@ export function makePen(canvas, { onPick, onEat, onLane, money, top }) {
   }
   // Lay out patches so the pigs are as big as they can be without standing on each other.
   function settle(jump) {
-    const n = pigs.length, h = H - hz - 84;
+    const n = pigs.length, h = H - hz - 100;
     if (!n) return;
     let cols = 1, best = 0;
     for (let k = 1; k <= n; k++) { const s = Math.min(W / k * .285, h / Math.ceil(n / k) / (W < 640 ? 3.75 : 3.45)); if (s > best) { best = s; cols = k; } }
@@ -131,7 +131,7 @@ export function makePen(canvas, { onPick, onEat, onLane, money, top }) {
       }
       p.squash *= Math.exp(-dt * 7); p.next -= dt; p.blink = p.next < .13 ? 1 : 0; if (p.next < 0) p.next = rand(2, 6);
       for (const q of pigs) if (q !== p) { const gx = p.x - q.x, gy = p.y - q.y, g = Math.hypot(gx, gy) || 1, need = (r + big(q)) * 1.05; if (g < need) { const m = (need - g) * ease(5) * .5; p.x += gx / g * m; p.y += gy / g * m; } }
-      p.x = clamp(p.x, r * 1.25, W - r * 1.25); p.y = clamp(p.y, hz + r * .55, H - 82 - r * 1.3);
+      p.x = clamp(p.x, r * 1.25, W - r * 1.25); p.y = clamp(p.y, hz + r * .55, H - 76 - r * 1.16 - clamp(base * .29, 13, 20) * 1.9);
     }
     for (const k of bits) { k.y += k.v * dt; k.a += dt * 4; k.x += Math.sin(k.a) * 40 * dt; } bits = bits.filter((k) => k.y < H + 20);
     for (const k of pops) k.t += dt;

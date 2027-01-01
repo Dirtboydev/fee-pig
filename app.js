@@ -1,6 +1,6 @@
 import * as F from './fees.js?v=4';
 import { client } from './chain.js?v=4';
-import { makePen } from './pen.js?v=4';
+import { makePen } from './pen.js?v=5';
 import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=4';
 import { HELIUS_KEY } from './config.js?v=4';
 
