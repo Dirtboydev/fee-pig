@@ -1,8 +1,8 @@
-import * as F from './fees.js?v=4';
-import { client } from './chain.js?v=4';
-import { makePen } from './pen.js?v=5';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=4';
-import { HELIUS_KEY } from './config.js?v=4';
+import * as F from './fees.js?v=7';
+import { client } from './chain.js?v=7';
+import { makePen } from './pen.js?v=7';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=7';
+import { HELIUS_KEY } from './config.js?v=7';
 
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
 const HOME = 'https://dirtboydev.github.io/fee-pig/';
@@ -53,14 +53,15 @@ for (const cv of document.querySelectorAll('#key canvas')) { const x = cv.getCon
 
 let herd = [];
 const BAD = /nig|fag|hitler|nazi|rape|kike|epstein|porn|cum\b|pedo|retard/i;
+let ready;
 async function loadHerd(again = true) {
   const seeds = ['9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', 'Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump', '8LfGm2V7n27JRxdNuJsWoWJxHCwtDGZUxU3SU1wpump', '2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump', 'CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump'];
   try {
     herd = (await net.coins(await net.busy(seeds))).filter((c) => !BAD.test(`${c.name} ${c.symbol}`));
     if (!herd.length) throw new Error('empty');
-  } catch { if (again) return setTimeout(loadHerd, 4000, false); $('boardNote').textContent = 'He couldn’t load the trending coins. You can still paste one up top.'; return; }
+  } catch { if (again) { await new Promise((r) => setTimeout(r, 4000)); return loadHerd(false); } $('hint').textContent = 'Paste a coin to get a pig'; $('boardNote').textContent = 'He couldn’t load the trending coins. You can still paste one up top.'; return; }
   for (const c of herd) c.label = F.usd(c.today);
-  pen.set(herd); if (open) pen.add(open); board(); watch(); for (const b of document.querySelectorAll('[data-race]')) b.hidden = field().length < 3;
+  pen.set(herd); if (open) { pen.add(open); raceable(); } board(); watch(); for (const b of document.querySelectorAll('[data-race]')) b.hidden = field().length < 3;
 }
 function picture(url) { if (!url) return el('span', 'noimg'); const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.onerror = () => i.replaceWith(el('span', 'noimg')); i.src = url; return i; }
 const kindOf = (c) => { const w = el('span', 'w', who(c)); w.dataset.kind = c.kind; return w; };
@@ -138,7 +139,7 @@ function serve(c) {
   $('todayNote').textContent = c.today === null ? 'No volume found for the last 24 hours' : `is the most it ate in 24 hours`;
   $('waitBox').hidden = c.waiting === undefined;
   if (c.waiting !== undefined) { $('wait').textContent = money(c.waiting, c); $('waitNote').textContent = c.kind === 'dev' && !c.shared ? 'waiting to be claimed, from every coin this wallet made' : c.kind === 'holders' || c.kind === 'traders' ? 'in the fee pot right now' : 'waiting to be paid out'; }
-  $('promise').hidden = !c.x; if (c.x) $('promise').href = c.x;
+  raceable(); $('promise').hidden = !c.x; if (c.x) $('promise').href = c.x;
   $('change').textContent = changeable(c); $('proof').href = `https://solscan.io/account/${c.shared ? c.splitKey : c.list[0]?.address || c.curveKey}`;
   if (!$('plate').open) $('plate').showModal();
   $('plate').scrollTop = 0; $('verdict').focus({ preventScroll: true });
@@ -183,12 +184,25 @@ export function poster(c) {
   x.font = '700 28px Figtree'; x.fillStyle = INK; x.fillText(changeable(c).split('.')[0], 60, c.today ? 490 : 300); x.fillText('dirtboydev.github.io/fee-pig', 60, 638);
   return cv;
 }
-$('save').onclick = async () => {
-  await Promise.all([document.fonts.load('40px "Bagel Fat One"'), document.fonts.load('700 28px Figtree')]);
-  const c = open, blob = await new Promise((r) => poster(c).toBlob(r, 'image/png')), file = new File([blob], `fee-pig-${c.symbol.replace(/\W/g, '') || 'coin'}.png`, { type: 'image/png' });
+function photo(order, pick) {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), top = order[0], lanes = order.slice().sort((a, b) => a.i - b.i), h = 404 / lanes.length; cv.width = 1200; cv.height = 675;
+  const text = (t, font, px, y, color = INK, w = 1e4) => { x.font = font; x.fillStyle = color; x.fillText(t, px, y, w); };
+  x.fillStyle = '#ff4f9e'; x.fillRect(0, 0, 1200, 675); x.fillStyle = '#7fd62b'; x.fillRect(0, 176, 1200, 499);
+  text(`$${top.c.symbol} wins`, '92px "Bagel Fat One"', 44, 112, '#fff', 760); text(`Most real fees in ${SECONDS} seconds`, '700 29px Figtree', 48, 156); x.textAlign = 'right'; text(F.cents(top.v), '92px "Bagel Fat One"', 1156, 112); x.textAlign = 'left';
+  lanes.forEach((o, n) => {
+    const y = 190 + n * h, m = y + h / 2; x.fillStyle = o.i === pick ? '#ffe07a' : n % 2 ? '#e0a763' : '#d89a54'; x.beginPath(); x.roundRect(14, y, 1172, h - 7, 18); x.fill();
+    for (let k = 0; k < 2; k++) for (let j = 0; j * 15 < h - 7; j++) { x.fillStyle = (j + k) % 2 ? '#fff' : INK; x.fillRect(1112 + k * 15, y + j * 15, 15, Math.min(15, h - 7 - j * 15)); }
+    text(o.c.symbol, '34px "Bagel Fat One"', 36, m - 2, INK, 210); text(o.v ? F.cents(o.v) : 'nothing', '28px "Bagel Fat One"', 36, m + 32, '#7a2a00');
+    pig(x, 320 + 730 * (top.v ? o.v / top.v : 0), m - 6, h * .31, { kind: o.c.kind, fat: .3, shades: o.c.kind === 'dev', crown: o === top, mood: o === top ? 'happy' : 'sad' });
+  });
+  text(`dirtboydev.github.io/fee-pig${pick >= 0 ? '     Gold lane was my pick.' : ''}`, '700 28px Figtree', 44, 646); return cv;
+}
+$('save').onclick = () => share(poster(open), `fee-pig-${open.symbol.replace(/\W/g, '') || 'coin'}`);
+async function share(cv, name) {
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png')), file = new File([blob], `${name}.png`, { type: 'image/png' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* closed it */ } return; }
   const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-};
+}
 
 /* ---------- the race ---------- */
 // Four real coins, sixty seconds. Whoever's pot takes in the most real fees wins.
@@ -197,34 +211,40 @@ let run = 0, points = 0, best = Number(store.get('fee-pig-best')) || 0, racers =
 const banner = (big, small) => { $('raceBig').textContent = big; $('raceSmall').textContent = small; };
 const score = () => { $('points').textContent = points; $('best').textContent = best; };
 const payee = (c) => (c.pool?.creator && c.curve.done ? c.pool.creator : c.curve.creator);
-function field() {
-  const seen = new Set(), ok = herd.filter((c) => c.solPrice && c.curve.quote === F.WSOL && payee(c) !== F.NOBODY && !seen.has(payee(c)) && seen.add(payee(c)));
-  const warm = ok.sort((a, b) => (landed.has(b.mint) - landed.has(a.mint)) || b.today - a.today).slice(0, 7);
+const canRace = (c) => !!c.solPrice && c.curve.quote === F.WSOL && payee(c) !== F.NOBODY;
+function field(guest) {
+  const seen = new Set(guest ? [payee(guest)] : []), ok = herd.filter((c) => canRace(c) && c.mint !== guest?.mint && !seen.has(payee(c)) && seen.add(payee(c)));
+  const size = (c) => Math.log(Math.max(c.today || 0, 20));
+  // Your coin races coins its own size. Otherwise it's whoever's busiest right now.
+  const warm = ok.sort((a, b) => (guest ? Math.abs(size(a) - size(guest)) - Math.abs(size(b) - size(guest)) : (landed.has(b.mint) - landed.has(a.mint)) || b.today - a.today)).slice(0, guest ? 3 : 7);
   for (let i = warm.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [warm[i], warm[k]] = [warm[k], warm[i]]; }
-  const four = warm.slice(0, 4), sum = four.reduce((a, c) => a + c.today, 0);
-  return four.map((c) => ({ ...c, worth: Math.max(1, Math.min(12, Math.round(.5 / (c.today / sum)))) }));
+  const four = guest ? [guest, ...warm] : warm.slice(0, 4), sum = four.reduce((a, c) => a + Math.max(c.today || 0, 1), 0);
+  return four.map((c) => ({ ...c, worth: Math.max(1, Math.min(12, Math.round(.5 / (Math.max(c.today || 0, 1) / sum)))) }));
 }
+const raceable = () => { if (open) $('raceIt').hidden = !canRace(open) || field(open).length < 3; };
+let guest = null;
 function lineup() {
-  const list = field(); if (list.length < 3) return;
+  const list = field(guest); if (list.length < 3) return;
   const id = ++run; racers = list; clearTimeout(beat); was = null;
   document.body.classList.add('racing'); $('ask').hidden = true; $('race').hidden = false; $('hud').hidden = true; $('ended').hidden = true; $('picks').hidden = false; $('clock').hidden = true; score();
-  banner('Pick a pig.', `Whoever eats the most real fees in ${SECONDS} seconds wins. Long shots are worth more.`);
+  banner(guest ? `${guest.symbol} is racing.` : 'Pick a pig.', `${guest ? 'Pick a pig. ' : ''}Whoever eats the most real fees in ${SECONDS} seconds wins. Long shots are worth more.`);
   $('picks').replaceChildren(...racers.map((c, i) => { const b = el('button'); b.type = 'button'; b.append(el('b', '', c.symbol), el('span', '', c.worth === 1 ? 'worth 1 point' : `worth ${c.worth} points`)); b.dataset.kind = c.kind; b.onclick = () => go(id, i); return b; }));
   pen.race(racers); scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); $('raceBig').focus({ preventScroll: true });
 }
-function leave() { run++; racers = []; document.body.classList.remove('racing'); $('ask').hidden = false; $('race').hidden = true; $('hud').hidden = false; pen.graze(); was = null; watch(); }
+function leave() { run++; racers = []; guest = null; if (location.search) history.replaceState(null, '', location.pathname); document.body.classList.remove('racing'); $('ask').hidden = false; $('race').hidden = true; $('hud').hidden = false; pen.graze(); was = null; watch(); }
 async function go(id, pick) {
   if (id !== run || !$('ended').hidden || !$('clock').hidden) return;
   const mine = racers[pick], got = new Map(racers.map((c) => [c.mint, 0])), gone = () => id !== run;
   $('picks').hidden = true; $('clock').hidden = false; pen.mark({ pick }); $('raceBig').focus({ preventScroll: true });
   const first = net.pots(racers).catch(() => null);
+  $('clock').classList.remove('hot');
   for (let n = 3; n > 0; n--) { $('clock').textContent = n; banner(`You picked ${mine.symbol}.`, 'Get ready.'); blip('coin'); await later(700); if (gone()) return; }
-  let old = await first || await net.pots(racers).catch(() => null), missed = 0;
+  let old = await first || await net.pots(racers).catch(() => null), missed = 0, lead = null, late = false;
   if (gone()) return;
   if (!old) return calledOff('Solana isn’t answering right now. Try again in a bit.');
   blip('oink'); const t0 = performance.now(), left = () => Math.max(0, SECONDS - (performance.now() - t0) / 1000);
   banner(`Go ${mine.symbol}!`, 'Gold is real fees landing right now.');
-  (function tick() { if (gone() || !$('ended').hidden) return; $('clock').textContent = Math.ceil(left()); pen.mark({ time: 1 - left() / SECONDS }); if (left() > 0) setTimeout(tick, 200); })();
+  (function tick() { if (gone() || !$('ended').hidden) return; const s = Math.ceil(left()); if ($('clock').textContent !== String(s)) { $('clock').textContent = s; $('clock').classList.toggle('hot', s <= 5); if (s <= 5 && s) blip('coin'); } pen.mark({ time: 1 - left() / SECONDS }); if (left() > 0) setTimeout(tick, 200); })();
   for (let end = false; !end;) {
     await later(Math.min(3000, left() * 1000 + 50)); if (gone()) return;
     end = left() <= 0;
@@ -236,6 +256,9 @@ async function go(id, pick) {
       got.set(c.mint, got.get(c.mint) + v); total += v; landed.set(c.mint, 1); pen.feed(c.mint, v); pen.fee(c.mint, v, `+${F.cents(v)}`);
     }
     old = now;
+    const ahead = racers.reduce((a, c) => (got.get(c.mint) > got.get(a.mint) ? c : a)), s = left();
+    if (got.get(ahead.mint) && ahead !== lead) { $('raceSmall').textContent = lead ? `${ahead.symbol} takes the lead!` : `${ahead.symbol} eats first.`; if (lead) blip('oink'); lead = ahead; }
+    else if (s < 12 && s > 0 && !late && lead) { late = true; $('raceSmall').textContent = lead === mine ? 'Almost there. You’re in front.' : `Almost over. ${lead.symbol} is in front.`; }
   }
   await later(still.matches ? 0 : 1500); if (gone()) return;
   const order = racers.map((c, i) => ({ c, i, v: got.get(c.mint) })).sort((a, b) => b.v - a.v), top = order[0];
@@ -244,13 +267,29 @@ async function go(id, pick) {
   pen.mark({ won: top.i, time: 1 }); score(); blip(won ? 'coin' : 'oink');
   banner(won ? `${mine.symbol} wins!` : `${top.c.symbol} wins.`, `It ate ${F.cents(top.v)} in ${SECONDS} seconds, fed to ${whom(top.c)}. ${won ? `+${mine.worth} for you.` : `${mine.symbol} ate ${got.get(mine.mint) ? F.cents(got.get(mine.mint)) : 'nothing'}. Back to zero.`}`);
   $('clock').hidden = true; $('ended').hidden = false; $('again').focus({ preventScroll: true });
-  $('postRace').hidden = false; $('postRace').onclick = () => tweet(`raced 4 pump coins for a minute. whoever ate the most real fees wins\n\n$${top.c.symbol} took it with ${F.cents(top.v)}${won ? ` and i called it. ${points} point${points === 1 ? '' : 's'}` : '. i picked wrong'}`);
+  $('postRace').hidden = $('saveRace').hidden = false; $('saveRace').onclick = () => share(photo(order, pick), 'fee-pig-race');
+  const url = guest ? `${HOME}?race=${guest.mint}` : HOME;
+  $('postRace').onclick = () => tweet(`raced ${racers.length} pump coins for a minute. whoever ate the most real fees wins\n\n$${top.c.symbol} took it with ${F.cents(top.v)}${won ? ` and i called it. ${points} point${points === 1 ? '' : 's'}` : '. i picked wrong'}`, url);
 }
-function calledOff(why) { banner('Race called off.', why); $('clock').hidden = true; $('ended').hidden = false; $('postRace').hidden = true; $('again').focus({ preventScroll: true }); }
-for (const b of document.querySelectorAll('[data-race]')) b.onclick = lineup;
+function calledOff(why) { banner('Race called off.', why); $('clock').hidden = true; $('ended').hidden = false; $('postRace').hidden = $('saveRace').hidden = true; $('again').focus({ preventScroll: true }); }
+for (const b of document.querySelectorAll('[data-race]')) b.onclick = () => { guest = null; lineup(); };
+$('raceIt').onclick = () => { const c = open; $('plate').close(); guest = c; lineup(); };
 $('again').onclick = lineup; $('quit').onclick = leave;
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && racers.length && !$('plate').open) leave(); });
+addEventListener('keydown', (e) => {
+  if (!racers.length || $('plate').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') leave(); else if (/^[1-4]$/.test(e.key) && !$('picks').hidden) $('picks').children[e.key - 1]?.click();
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden && !$('clock').hidden && racers.length) { run++; calledOff('You left the page, so this one doesn’t count.'); } });
 
-loadHerd();
-const asked = new URLSearchParams(location.search).get('coin'); if (asked) { $('coin').value = asked.slice(0, 120); lookup(asked); }
+ready = loadHerd();
+Promise.all([document.fonts.load('40px "Bagel Fat One"'), document.fonts.load('700 28px Figtree')]);
+const q = new URLSearchParams(location.search), asked = q.get('coin'), dare = F.findAddress(q.get('race') || '');
+if (asked) { $('coin').value = asked.slice(0, 120); lookup(asked); }
+else if (dare) {
+  say('Getting the pigs to the gate…');
+  (async () => {
+    const [c] = await Promise.all([net.coin(dare), ready]); if (racers.length || open) return;
+    if (!c || !canRace(c) || field(c).length < 3) { say('That coin can’t race right now, but you can still look it up.'); $('coin').value = dare; return; }
+    say(''); c.label = F.usd(c.today || 0); pen.add(c); guest = c; lineup();
+  })().catch(() => say('Solana didn’t answer. Refresh to try the race again.'));
+}

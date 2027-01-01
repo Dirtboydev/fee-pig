@@ -7,20 +7,20 @@
 <meta name="description" content="Paste a pump.fun coin and see who gets its creator fees, straight from the chain. Free, no wallet connect.">
 <meta property="og:title" content="Who's eating the fees?">
 <meta property="og:description" content="Paste a pump.fun coin and the pig shows you who gets its creator fees.">
-<meta property="og:image" content="https://dirtboydev.github.io/fee-pig/card.png?v=4">
+<meta property="og:image" content="https://dirtboydev.github.io/fee-pig/card.png?v=7">
 <meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';font-src 'self';img-src 'self' blob: data: https://cdn.dexscreener.com https://avatars.githubusercontent.com;connect-src https://mainnet.helius-rpc.com https://solana-rpc.publicnode.com https://rpc.nodeflare.app https://api.dexscreener.com https://api.github.com;base-uri 'none';form-action 'none'">
 <meta name="theme-color" content="#ff4f9e">
-<link rel="icon" href="logo.png?v=4" type="image/png">
-<link rel="apple-touch-icon" href="logo.png?v=4">
+<link rel="icon" href="logo.png?v=7" type="image/png">
+<link rel="apple-touch-icon" href="logo.png?v=7">
 <link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <section class="pen">
   <canvas id="pen" aria-hidden="true"></canvas>
   <div class="top" id="top">
-    <header><a class="logo" href="./"><img src="logo.png?v=4" width="44" height="44" alt=""><b>Fee Pig</b></a><nav><a href="#fattest">Fattest</a><button type="button" data-race hidden>Race</button><button id="sound" type="button" aria-pressed="false">Sound</button><a href="https://github.com/Dirtboydev/fee-pig">Code</a></nav></header>
+    <header><a class="logo" href="./"><img src="logo.png?v=7" width="44" height="44" alt=""><b>Fee Pig</b></a><nav><a href="#fattest">Fattest</a><button type="button" data-race hidden>Race</button><button id="sound" type="button" aria-pressed="false">Sound</button><a href="https://github.com/Dirtboydev/fee-pig">Code</a></nav></header>
     <div class="ask" id="ask">
       <h1>Who’s eating the fees?</h1>
       <div>
@@ -35,11 +35,11 @@
       <div class="call"><h2 id="raceBig" tabindex="-1"></h2><p id="raceSmall" role="status"></p></div>
       <b id="clock" class="clock" aria-hidden="true"></b>
       <div id="picks" class="picks"></div>
-      <div id="ended" class="row" hidden><button type="button" id="again">Race again</button><button type="button" class="soft" id="postRace">Post it on X</button></div>
+      <div id="ended" class="row" hidden><button type="button" id="again">Race again</button><button type="button" class="soft" id="postRace">Post it on X</button><button type="button" class="soft" id="saveRace">Save picture</button></div>
       <p class="score">Points <b id="points">0</b> Best <b id="best">0</b><button type="button" id="quit">Back to the pen</button></p>
     </div>
   </div>
-  <div class="hud" id="hud"><p id="hint">Every pig is a real coin. Tap one.</p><button type="button" data-race hidden>Race the pigs</button></div>
+  <div class="hud" id="hud"><p id="hint">Rounding up real coins…</p><button type="button" data-race hidden>Race the pigs</button></div>
 </section>
 
 <main>
@@ -55,7 +55,7 @@
     <dl>
       <div><dt>Who gets paid</dt><dd>Read live from pump.fun’s own programs on Solana. It can be one wallet, a split, a GitHub account, a charity pot, or the holders.</dd></div>
       <div><dt>Fees today</dt><dd>The most it could be: 24 hour volume on pump.fun’s markets times the coin’s creator fee. The real number is lower, because swaps that only pass through a coin don’t pay it, and the fee moves with market cap.</dd></div>
-      <div><dt>The race</dt><dd>Four real coins, 60 seconds, and whoever takes in the most real fees wins. Points are just for bragging. There’s nothing to bet.</dd></div>
+      <div><dt>The race</dt><dd>Four real coins, 60 seconds, and whoever takes in the most real fees wins. Points are just for bragging. There’s nothing to bet. To race your own coin, paste it and hit Race it, or share <b>?race=</b> and its address on the end of this site’s link.</dd></div>
       <div><dt>Gold coins</dt><dd>Real money. Every few seconds he looks in each coin’s fee pot, and when it grew, that much drops on the pig. If one wallet made a few coins, they share a pot. Apples are just for fun, tap the grass.</dd></div>
       <div><dt>What he can’t tell you</dt><dd>Who owns a wallet, or what they do with the money. Getting fees isn’t shady by itself. It matters when it doesn’t match what the coin promised.</dd></div>
       <div><dt>Your stuff</dt><dd>No wallet connect, no sign in. Nothing here is advice, and a big pig isn’t a good buy.</dd></div>
@@ -75,9 +75,9 @@
     <p id="live" class="live" role="status"></p>
     <p id="change" class="change"></p>
     <a id="promise" class="promise" target="_blank" rel="noopener nofollow">Check what they promised on X</a>
-    <div class="row"><button type="button" id="post">Post it on X</button><button type="button" class="soft" id="save">Save picture</button><a id="proof" class="soft" target="_blank" rel="noopener">See it on Solscan</a></div>
+    <div class="row"><button type="button" id="post">Post it on X</button><button type="button" class="dark" id="raceIt">Race it</button><button type="button" class="soft" id="save">Save picture</button><a id="proof" class="soft" target="_blank" rel="noopener">See it on Solscan</a></div>
   </div>
 </dialog>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
