@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fee Pig: who's eating the fees?</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Paste a pump.fun coin and see who gets its creator fees, straight from the chain. Free, no wallet connect.">
+<meta property="og:title" content="Who's eating the fees?">
+<meta property="og:description" content="Paste a pump.fun coin and the pig shows you who gets its creator fees.">
+<meta property="og:image" content="https://dirtboydev.github.io/fee-pig/card.png?v=1">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';font-src 'self';img-src 'self' blob: data: https://cdn.dexscreener.com https://avatars.githubusercontent.com;connect-src https://mainnet.helius-rpc.com https://api.dexscreener.com https://api.github.com;base-uri 'none';form-action 'none'">
+<meta name="theme-color" content="#ff4f9e">
+<link rel="icon" href="logo.png?v=1" type="image/png">
+<link rel="apple-touch-icon" href="logo.png?v=1">
+<link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<section class="pen">
+  <canvas id="pen" aria-hidden="true"></canvas>
+  <div class="top" id="top">
+    <header><a class="logo" href="./"><img src="logo.png?v=1" width="44" height="44" alt=""><b>Fee Pig</b></a><nav><a href="#fattest">Fattest</a><a href="#play">Play</a><button id="sound" type="button" aria-pressed="false">Sound</button><a href="https://github.com/Dirtboydev/fee-pig">Code</a></nav></header>
+    <div class="ask">
+      <h1>Who’s eating the fees?</h1>
+      <div>
+        <p>Every pump.fun trade pays creator fees. Paste a coin and see who gets them.</p>
+        <form id="form"><label for="coin" class="sr">Coin address</label><input id="coin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Coin address or link"><button id="go">Feed the pig</button></form>
+        <p id="status" role="status"></p>
+      </div>
+    </div>
+  </div>
+  <p class="hint" id="hint">Tap a pig to see who it’s feeding. Tap the grass to throw coins.</p>
+</section>
+
+<main>
+  <section id="fattest" class="fattest">
+    <h2>Fattest pigs today</h2>
+    <p id="boardNote">Creator fees over the last 24 hours, from coins trending on DEX Screener.</p>
+    <ol id="board"></ol>
+    <div class="row"><button type="button" class="soft" id="postBoard" hidden>Post the board</button></div>
+  </section>
+
+  <section id="play" class="play">
+    <div class="playhead"><h2>Which pig ate more?</h2><p id="playNote" role="status">Two real coins. Pick the one with more fees today.</p><p class="streak">Streak <b id="streak">0</b> Best <b id="best">0</b></p></div>
+    <div class="duel" id="duel"></div>
+    <div class="row"><button type="button" id="again" hidden>Next round</button><button type="button" class="soft" id="postStreak" hidden>Post my streak</button></div>
+  </section>
+
+  <section class="how">
+    <h2>What he’s looking at</h2>
+    <dl>
+      <div><dt>Who gets paid</dt><dd>Read live from pump.fun’s own programs on Solana. It can be one wallet, a split, a GitHub account, a charity pot, or the holders.</dd></div>
+      <div><dt>Fees today</dt><dd>An estimate: 24 hour volume on pump.fun’s markets times the coin’s creator fee. The fee moves with market cap, so it won’t match to the dollar.</dd></div>
+      <div><dt>What he can’t tell you</dt><dd>Who owns a wallet, or what they do with the money. Getting fees isn’t shady by itself. It matters when it doesn’t match what the coin promised.</dd></div>
+      <div><dt>Your stuff</dt><dd>No wallet connect, no sign in. Nothing here is advice, and a big pig isn’t a good buy.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer><b>Fee Pig</b><span>Not made by pump.fun.</span><a href="https://github.com/Dirtboydev/fee-pig">Code on GitHub</a></footer>
+
+<dialog id="plate" aria-labelledby="verdict">
+  <div class="stage"><canvas id="feast" aria-hidden="true"></canvas><button type="button" class="x" id="close" aria-label="Close">×</button></div>
+  <div class="bill">
+    <p class="who"><img id="pic" alt="" width="40" height="40"><b id="name"></b><span id="sym"></span></p>
+    <h2 id="verdict" tabindex="-1"></h2>
+    <p id="line"></p>
+    <ul id="list"></ul>
+    <div class="nums"><p><b id="today"></b><span id="todayNote"></span></p><p id="waitBox"><b id="wait"></b><span id="waitNote"></span></p></div>
+    <p id="change" class="change"></p>
+    <div class="row"><button type="button" id="post">Post it on X</button><button type="button" class="soft" id="save">Save picture</button><a id="proof" class="soft" target="_blank" rel="noopener">See it on Solscan</a></div>
+  </div>
+</dialog>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>

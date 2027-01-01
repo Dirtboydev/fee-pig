@@ -3,8 +3,10 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { client } from '../chain.js';
 import * as F from '../fees.js';
 const src = ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'];
+const tape = {}; // every answer, so the page can be tested offline with the same data
+const rec = async (u, o) => { const r = await fetch(u, o); if (r.ok) tape[o?.body || u] = await r.clone().json(); return r; };
 let rpc, c;
-for (const u of src) { try { c = client(u); await c.accounts([F.PUMP]); rpc = u; break; } catch (e) { console.log(u, e.message); } }
+for (const u of src) { try { c = client(u, rec); await c.accounts([F.PUMP]); rpc = u; break; } catch (e) { console.log(u, e.message); } }
 console.log('using', rpc);
 const seeds = ['9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', 'Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump', '8LfGm2V7n27JRxdNuJsWoWJxHCwtDGZUxU3SU1wpump', '2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump', 'CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump'];
 const mints = await c.busy(seeds), list = await c.coins(mints);
@@ -31,4 +33,4 @@ for (const x of pick) {
   }
   console.log('  rate we say', d.bps, 'rate in real trades', J(seen));
 }
-mkdirSync('out', { recursive: true }); writeFileSync('out/real.json', J({ list, full }));
+mkdirSync('out', { recursive: true }); writeFileSync('out/real.json', J({ list, full })); writeFileSync('out/tape.json', JSON.stringify(tape));
