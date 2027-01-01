@@ -1,9 +1,10 @@
-import * as F from './fees.js?v=8';
-import { client } from './chain.js?v=8';
-import { makePen } from './pen.js?v=8';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=8';
-import { HELIUS_KEY } from './config.js?v=8';
+import * as F from './fees.js?v=10';
+import { client } from './chain.js?v=10';
+import { makePen } from './pen.js?v=10';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=10';
+import { HELIUS_KEY } from './config.js?v=10';
 
+const q = new URLSearchParams(location.search), asked = q.get('coin');
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
 const HOME = 'https://dirtboydev.github.io/fee-pig/';
 const net = client([`https://mainnet.helius-rpc.com/?api-key=${HELIUS_KEY}`, 'https://solana-rpc.publicnode.com', 'https://rpc.nodeflare.app/solana/public']);
@@ -77,6 +78,7 @@ $('postBoard').onclick = () => tweet(`fattest pigs on pump today, by creator fee
 
 /* ---------- watching real fees land ---------- */
 // Every few seconds, look in each pot. If it grew, that much just got paid in, so drop it on the pig.
+let heard = false;
 let was = null, beat = 0, gap = 6000, total = 0;
 const landed = new Map();
 const live = (c) => { $('live').textContent = !c.solPrice || c.kind === 'nobody' ? '' : c.landed ? `${F.cents(c.landed)} landed since you opened this` : 'Watching the pot. New fees show up here.'; };
@@ -143,7 +145,7 @@ function serve(c) {
   $('change').textContent = changeable(c); $('proof').href = `https://solscan.io/account/${c.shared ? c.splitKey : c.list[0]?.address || c.curveKey}`;
   if (!$('plate').open) $('plate').showModal();
   $('plate').scrollTop = 0; $('verdict').focus({ preventScroll: true });
-  history.replaceState(null, '', `?coin=${c.mint}`); c.label = F.usd(c.today || 0); c.landed = 0; live(c); pen.add(c); feast(c); watch();
+  history.replaceState(null, '', `?coin=${c.mint}`); c.label = F.usd(c.today || 0); c.landed = 0; ask(c.mint === asked && F.SAID[q.get('said')] && !heard ? q.get('said') : ''); heard = true; live(c); pen.add(c); feast(c); watch();
 }
 function feast(c) {
   cancelAnimationFrame(raf);
@@ -170,9 +172,29 @@ $('close').onclick = () => $('plate').close();
 $('form').addEventListener('submit', (e) => { e.preventDefault(); lookup($('coin').value); });
 $('coin').addEventListener('paste', () => setTimeout(() => { if (F.findAddress($('coin').value)) lookup($('coin').value); }));
 
+/* ---------- the promise ---------- */
+let said = '';
+const STAMP = { yes: 'Checks out', part: 'Only partly', trust: 'Trust me bro', no: 'Not set up like that' };
+function explain(c, k) {
+  const p = F.promise(c, k), to = F.SAID[k], now = c.kind === 'split' ? `${c.list.length} accounts` : whom(c);
+  const text = { yes: `The fees are set to go to ${k === 'github' && c.list[0]?.login ? `${c.list[0].login} on GitHub` : to}.${c.shared && !c.locked ? ' It’s not locked, so look again later.' : ''}`, part: `${F.percent(p.share)} goes to ${to}. The rest goes somewhere else.`, trust: k === 'buyback' ? `The fees land in ${now}. They’d have to do the buybacks themselves, so watch ${c.list.length > 1 ? 'those wallets' : 'that wallet'}.` : `The fees land in ${now}, not ${to}. They’d have to pass it on themselves.`, no: k === 'buyback' ? `The fees go to ${now}, so there’s nothing left for buybacks.` : `The fees go to ${now}, not ${to}.` }[p.answer];
+  return { ...p, text: text.replace('to nobody, so', 'nowhere, so') };
+}
+function ask(k) {
+  said = k; for (const b of $('chips').children) b.setAttribute('aria-pressed', b.dataset.k === k);
+  $('stamp').replaceChildren(); delete $('stamp').dataset.a; if (!k || !open) return;
+  const e = explain(open, k); $('stamp').dataset.a = e.answer; $('stamp').append(el('b', '', STAMP[e.answer]), el('span', '', e.text));
+  history.replaceState(null, '', `?coin=${open.mint}&said=${k}`); blip(e.answer === 'yes' ? 'coin' : 'oink');
+}
+$('chips').append(...Object.entries({ holders: 'The holders', github: 'A GitHub', charity: 'Charity', buyback: 'Buybacks' }).map(([k, t]) => { const b = el('button', '', t); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', 'false'); b.onclick = () => ask(said === k ? '' : k); return b; }));
+
 /* ---------- sharing ---------- */
 const plain = (c) => ({ holders: 'the holders', traders: 'the traders', nobody: 'nobody', split: `${c.list.length} accounts, split`, dev: 'one wallet', social: c.list[0] && nameOf(c.list[0]) })[c.kind];
-$('post').onclick = () => { const c = open; tweet(`who's eating the fees on $${c.symbol}?\n\n${plain(c)}.${c.today ? ` up to ${F.usd(c.today)} in the last 24 hours` : ''}${['dev', 'split', 'social'].includes(c.kind) ? `\n${c.locked ? 'locked in' : 'not locked, it can still change'}` : ''}`, `${HOME}?coin=${c.mint}`); };
+$('post').onclick = () => {
+  const c = open;
+  if (said) { const e = explain(c, said); return tweet(`they said $${c.symbol} fees go to ${F.SAID[said]}\n\n${{ yes: 'checks out', part: `only ${F.percent(e.share)} does`, trust: 'trust me bro. it lands in ' + whom(c), no: `it’s set to go to ${whom(c)}` }[e.answer]}`, `${HOME}?coin=${c.mint}&said=${said}`); }
+  tweet(`who's eating the fees on $${c.symbol}?\n\n${plain(c)}.${c.today ? ` up to ${F.usd(c.today)} in the last 24 hours` : ''}${['dev', 'split', 'social'].includes(c.kind) ? `\n${c.locked ? 'locked in' : 'not locked, it can still change'}` : ''}`, `${HOME}?coin=${c.mint}`);
+};
 export function poster(c) {
   const cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = 1200; cv.height = 675;
   x.fillStyle = '#ff4f9e'; x.fillRect(0, 0, 1200, 675); x.fillStyle = '#7fd62b'; x.beginPath(); x.moveTo(0, 560); x.quadraticCurveTo(500, 500, 1200, 545); x.lineTo(1200, 675); x.lineTo(0, 675); x.fill();
@@ -182,6 +204,11 @@ export function poster(c) {
   line(`$${c.symbol}`, 62, 112, 620); line(verdict(c)[0], 100, 222, 640, '#fff');
   if (c.today) { line(F.usd(c.today), 150, 400, 620); x.font = '700 28px Figtree'; x.fillText('most it ate in creator fees in 24 hours', 60, 446); }
   x.font = '700 28px Figtree'; x.fillStyle = INK; x.fillText(changeable(c).split('.')[0], 60, c.today ? 490 : 300); x.fillText('dirtboydev.github.io/fee-pig', 60, 638);
+  if (said) {
+    const e = explain(c, said), t = STAMP[e.answer]; x.save(); x.translate(820, 566); x.rotate(-.07); let px = 70; do x.font = `${px}px "Bagel Fat One"`; while (x.measureText(t).width > 560 && (px -= 2));
+    const w = x.measureText(t).width + 56; x.fillStyle = '#fff'; x.beginPath(); x.roundRect(-w / 2, -52, w, 104, 20); x.fill(); x.lineWidth = 9; x.strokeStyle = { yes: '#157a2c', part: '#8a4b00', trust: '#b3125f', no: '#c21515' }[e.answer]; x.stroke(); x.fillStyle = x.strokeStyle; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 4); x.restore();
+    x.fillStyle = INK; x.font = '700 28px Figtree'; x.fillText(`They said: ${F.SAID[said]}`, 60, 590);
+  }
   return cv;
 }
 function photo(order, pick) {
@@ -283,7 +310,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !$(
 
 ready = loadHerd();
 Promise.all([document.fonts.load('40px "Bagel Fat One"'), document.fonts.load('700 28px Figtree')]);
-const q = new URLSearchParams(location.search), asked = q.get('coin'), dare = F.findAddress(q.get('race') || '');
+const dare = F.findAddress(q.get('race') || '');
 if (asked) { $('coin').value = asked.slice(0, 120); lookup(asked); }
 else if (dare) {
   say('Getting the pigs to the gate…');

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Paste a pump.fun coin and see who gets its creator fees, straight from the chain. Free, no wallet connect.">
 <meta property="og:title" content="Who's eating the fees?">
-<meta property="og:description" content="Paste a pump.fun coin and the pig shows you who gets its creator fees.">
+<meta property="og:description" content="Paste a pump.fun coin. The pig shows who gets its fees, and if that’s what the dev promised.">
 <meta property="og:image" content="https://dirtboydev.github.io/fee-pig/card.png?v=7">
 <meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';font-src 'self';img-src 'self' blob: data: https://cdn.dexscreener.com https://avatars.githubusercontent.com;connect-src https://mainnet.helius-rpc.com https://solana-rpc.publicnode.com https://rpc.nodeflare.app https://api.dexscreener.com https://api.github.com;base-uri 'none';form-action 'none'">
@@ -14,7 +14,7 @@
 <link rel="icon" href="logo.png?v=7" type="image/png">
 <link rel="apple-touch-icon" href="logo.png?v=7">
 <link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <section class="pen">
@@ -24,7 +24,7 @@
     <div class="ask" id="ask">
       <h1>Who’s eating the fees?</h1>
       <div>
-        <p>Every pump coin trade pays a fee. Trade $100 and up to 95¢ goes to somebody. Each pig is a coin, and his color is who he feeds.</p>
+        <p>Paste a pump coin. See who gets its trading fees, and if that’s what the dev promised. Pigs are coins. Colors are who they feed.</p>
         <form id="form"><label for="coin" class="sr">Coin address</label><input id="coin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Coin address or link"><button id="go">Feed the pig</button></form>
         <p id="status" role="status"></p>
       </div>
@@ -55,6 +55,7 @@
     <dl>
       <div><dt>Who gets paid</dt><dd>Read live from pump.fun’s own programs on Solana. It can be one wallet, a split, a GitHub account, a charity pot, or the holders.</dd></div>
       <div><dt>Fees today</dt><dd>The most it could be: 24 hour volume on pump.fun’s markets times the coin’s creator fee. The real number is lower, because swaps that only pass through a coin don’t pay it, and the fee moves with market cap.</dd></div>
+      <div><dt>Checking a promise</dt><dd>Tell him what the dev said. “Checks out” means the chain is set up that way right now. “Trust me bro” means it lands in a plain wallet, so they’d have to pass it on themselves. They might. The chain just can’t prove it yet.</dd></div>
       <div><dt>The race</dt><dd>Four real coins, 60 seconds, and whoever takes in the most real fees wins. Points are just for bragging. There’s nothing to bet. To race your own coin, paste it and hit Race it, or share <b>?race=</b> and its address on the end of this site’s link.</dd></div>
       <div><dt>Gold coins</dt><dd>Real money. Every few seconds he looks in each coin’s fee pot, and when it grew, that much drops on the pig. If one wallet made a few coins, they share a pot. Apples are just for fun, tap the grass.</dd></div>
       <div><dt>What he can’t tell you</dt><dd>Who owns a wallet, or what they do with the money. Getting fees isn’t shady by itself. It matters when it doesn’t match what the coin promised.</dd></div>
@@ -70,14 +71,14 @@
     <p class="who"><img id="pic" alt="" width="40" height="40"><b id="name"></b><span id="sym"></span></p>
     <h2 id="verdict" tabindex="-1"></h2>
     <p id="line"></p>
+    <div class="said" id="said"><p id="saidAsk">What did they say the fees are for?</p><div id="chips" role="group" aria-labelledby="saidAsk"></div><div id="stamp" role="status"></div><a id="promise" class="promise" target="_blank" rel="noopener nofollow">Not sure? Look at their X</a></div>
     <ul id="list"></ul>
     <div class="nums"><p><b id="today"></b><span id="todayNote"></span></p><p id="waitBox"><b id="wait"></b><span id="waitNote"></span></p></div>
     <p id="live" class="live" role="status"></p>
     <p id="change" class="change"></p>
-    <a id="promise" class="promise" target="_blank" rel="noopener nofollow">Check what they promised on X</a>
     <div class="row"><button type="button" id="post">Post it on X</button><button type="button" class="dark" id="raceIt">Race it</button><button type="button" class="soft" id="save">Save picture</button><a id="proof" class="soft" target="_blank" rel="noopener">See it on Solscan</a></div>
   </div>
 </dialog>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

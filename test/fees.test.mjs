@@ -45,3 +45,11 @@ test('a fee landing, a payout, and one wallet feeding from two coins', () => {
   const sweep = new Map([['A', p(0, 6, 'v')]]); assert.deepEqual(F.changes(new Map([['A', p(1, 5, 'v')]]), sweep), [], 'moving fees between pots is not a new fee');
 });
 test('small money', () => assert.deepEqual([0, .004, .5, 3.1, 250].map(F.cents), ['0¢', '1¢', '50¢', '$3.10', '$250']));
+test('promises: only says yes when the chain is set up that way', () => {
+  const one = (type, platform) => ({ kind: type === 'social' ? 'social' : 'dev', list: [{ type, platform, bps: 10000 }] }), a = (c, s) => F.promise(c, s).answer;
+  const holders = { kind: 'holders', list: [] }, split = { kind: 'split', list: [{ type: 'social', platform: 2, bps: 2500 }, { type: 'wallet', bps: 7500 }] };
+  assert.equal(a(holders, 'holders'), 'yes'); assert.equal(a(holders, 'github'), 'no'); assert.equal(a(holders, 'buyback'), 'no');
+  assert.equal(a(one('social', 2), 'github'), 'yes'); assert.equal(a(one('social', 1), 'github'), 'no'); assert.equal(a(one('social', 2), 'holders'), 'no');
+  assert.equal(a(one('donation'), 'charity'), 'yes'); for (const s of ['holders', 'github', 'charity', 'buyback']) assert.equal(a(one('wallet'), s), 'trust');
+  assert.deepEqual(F.promise(split, 'github'), { answer: 'part', share: 2500 }); assert.equal(a(split, 'holders'), 'trust'); assert.equal(a({ kind: 'nobody', list: [] }, 'holders'), 'no');
+});

@@ -170,6 +170,18 @@ export function eatenToday({ pairs, curveKey, poolKey, curve, pool, rates }) {
   return seen ? { usd, bps } : null;
 }
 
+/* ---------- did they keep the promise? ---------- */
+// yes: it's set up that way on the chain. part: some of it is. no: it's set up to go somewhere else.
+// trust: it lands in a plain wallet, so the chain can't prove what happens next.
+export const SAID = { holders: 'the holders', github: 'a GitHub', charity: 'charity', buyback: 'buybacks' };
+export function promise(c, said) {
+  const fits = (x) => (said === 'github' ? x.type === 'social' && x.platform === 2 : said === 'charity' ? x.type === 'donation' : false);
+  const share = c.list.filter(fits).reduce((a, x) => a + x.bps, 0), plain = c.list.some((x) => x.type === 'wallet' || x.type === 'program');
+  if ((said === 'holders' && c.kind === 'holders') || share >= 9999) return { answer: 'yes', share: 10000 };
+  if (share) return { answer: 'part', share };
+  return { answer: plain ? 'trust' : 'no', share: 0 };
+}
+
 /* ---------- watching the pots ---------- */
 // A coin's pot is what's kept on its own markets plus its creator's vaults. One wallet can feed
 // from many coins, so a shared vault only ever counts once, for the first coin on the list.

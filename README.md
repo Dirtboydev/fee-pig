@@ -9,6 +9,7 @@ Every trade on a pump.fun coin pays a creator fee. It can go to one wallet, get 
 - **Gold coins are real:** every few seconds he looks in each coin's fee pot. When it grew, that much drops on the pig, with the amount.
 - **The pen:** every pig is a real trending coin. Paste yours and it walks in. The fatter the pig, the more fees it could have eaten in the last 24 hours.
 - **The plate:** who gets paid, what share, whether it can still be changed, and what's waiting to be claimed.
+- **The promise:** tell him what the dev said the fees are for. He checks it against the chain: checks out, only partly, not set up like that, or trust me bro (it lands in a plain wallet, so nothing proves it).
 - **The race:** four real coins, 60 seconds. Pick a pig, and whoever takes in the most real fees wins. Points only, nothing to bet. Race any coin with `?race=` and its address.
 - **Colors:** pink feeds one wallet, purple is a split, blue is GitHub, orange feeds the holders.
 
