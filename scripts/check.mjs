@@ -19,6 +19,7 @@ const pick = []; for (const k of ['dev', 'split', 'social', 'holders', 'traders'
 for (const x of pick) {
   const d = await c.coin(x.mint); full.push(d);
   console.log('\n' + d.kind, d.symbol, F.usd(d.today || 0), d.bps, 'waiting', d.waiting, d.solPrice, 'locked', d.locked, J(d.list).slice(0, 700));
+  if (process.env.QUICK) continue;
   // Read the real fee rate out of the coin's latest trades.
   const where = d.curve.done ? d.poolKey : d.curveKey, sigs = (await call('getSignaturesForAddress', [where, { limit: 6 }])) || [];
   const disc = { buy: [103, 244, 82, 31, 44, 245, 119, 119], sell: [62, 47, 55, 10, 165, 3, 220, 42], trade: [189, 219, 127, 211, 78, 230, 97, 238] };
@@ -34,3 +35,4 @@ for (const x of pick) {
   console.log('  trades read', sigs.length); console.log('  rate we say', d.bps, 'rate in real trades', J(seen));
 }
 mkdirSync('out', { recursive: true }); writeFileSync('out/real.json', J({ list, full })); writeFileSync('out/tape.json', JSON.stringify(tape));
+if (process.env.QUICK) { const { gzipSync } = await import('node:zlib'); const z = gzipSync(JSON.stringify({ tape, list, full }, (k, v) => (typeof v === 'bigint' ? String(v) : v))).toString('base64'); for (let i = 0; i < z.length; i += 4000) console.log('TAPE ' + z.slice(i, i + 4000)); }
