@@ -1,8 +1,8 @@
-import * as F from './fees.js?v=10';
-import { client } from './chain.js?v=10';
-import { makePen } from './pen.js?v=10';
-import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=10';
-import { HELIUS_KEY } from './config.js?v=10';
+import * as F from './fees.js?v=12';
+import { client } from './chain.js?v=12';
+import { makePen } from './pen.js?v=12';
+import { pig, coin as drawCoin, fatness, INK } from './pig.js?v=12';
+import { HELIUS_KEY } from './config.js?v=12';
 
 const q = new URLSearchParams(location.search), asked = q.get('coin');
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -156,7 +156,7 @@ function feast(c) {
   const mood = ['holders', 'traders', 'social'].includes(c.kind) ? 'happy' : c.kind === 'nobody' || !fed ? 'sad' : 'greedy';
   let gulp = 0; gulps = [];
   (function frame(now) {
-    const t = still.matches ? 9999 : now - t0, k = Math.min(1, t / T), e = 1 - (1 - k) ** 3;
+    const t = still.matches ? 9999 : Math.max(0, now - t0), k = Math.min(1, t / T), e = 1 - (1 - k) ** 3;
     x.clearRect(0, 0, W, H); x.fillStyle = '#6cc41c'; x.beginPath(); x.ellipse(W / 2, H * 1.02, W * .8, H * .3, 0, 0, 7); x.fill();
     gulp *= .9; const r = H * (.25 + .1 * goal * e), cy = H * .55;
     pig(x, W / 2, cy, r, { kind: c.kind, fat: goal * e, mouth: (k < 1 && fed) || bits.some((b) => !b.hit) ? .55 + .45 * Math.sin(t / 55) : 0, blink: k >= 1 && t % 3200 < 130 ? 1 : 0, step: k < 1 ? 0 : t / 600, squash: gulp, shades: k >= 1 && c.kind === 'dev', crown: herd[0]?.mint === c.mint && k >= 1, mood, look: [Math.sin(t / 900) * .5, .2] });

@@ -1,6 +1,6 @@
 // The pen. Every pig is a real coin with its own patch of grass. Gold coins only fall when a real
 // fee lands in that coin's pot. Apples are just for fun: tap the grass to throw some.
-import { pig, coin, apple, fatness, INK } from './pig.js?v=10';
+import { pig, coin, apple, fatness, INK } from './pig.js?v=12';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
