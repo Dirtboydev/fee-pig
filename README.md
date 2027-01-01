@@ -2,7 +2,7 @@
 
 Paste a pump.fun coin and see who gets its creator fees.
 
-**https://dirtboydev.github.io/fee-pig/**
+**https://dirtboydev.github.io/fee-pig/** · [@FeePigsol](https://x.com/FeePigsol)
 
 Every trade on a pump.fun coin pays a creator fee. It can go to one wallet, get split, go to a GitHub account or a charity pot, or go to the people holding the coin. The pig reads that live from pump.fun's own programs on Solana and shows you.
 
