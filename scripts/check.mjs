@@ -29,7 +29,7 @@ for (const x of pick) {
     const datas = [...(t?.meta?.logMessages || []).filter((l) => l.startsWith('Program data: ')).map((l) => Buffer.from(l.slice(14), 'base64')), ...(t?.meta?.innerInstructions || []).flatMap((i) => i.instructions).map((i) => { try { return Buffer.from(F.decode58(i.data)).subarray(8); } catch { return Buffer.alloc(0); } })];
     for (const b of datas) {
       if (disc.trade.every((v, i) => b[i] === v) && F.encode58(b.subarray(8, 40)) === d.mint) { /* mint sol tok buy user ts vs vt rs rt feeRecipient bps fee creator cbps */ const at = 8 + 32 + 8 + 8 + 1 + 32 + 8 + 32 + 32 + 8 + 8 + 32; if (b.length >= at + 8) seen.push(Number(b.readBigUInt64LE(at))); }
-      for (const k of ['buy', 'sell']) if (disc[k].every((v, i) => b[i] === v)) { const at = 8 + 8 * 14 + 32 * 7; if (b.length >= at + 8 && F.encode58(b.subarray(8 + 112, 8 + 144)) === d.poolKey) seen.push(Number(b.readBigUInt64LE(at))); }
+      for (const k of ['buy', 'sell']) if (disc[k].every((v, i) => b[i] === v)) { const at = 8 + 8 * 14 + 32 * 7; if (b.length >= at + 8 && F.encode58(b.subarray(8 + 112, 8 + 144)) === d.poolKey) { seen.push(Number(b.readBigUInt64LE(at))); if (!seen.at(-1)) console.log('  zero: lp', b.readBigUInt64LE(72), 'protocol', b.readBigUInt64LE(88), 'creator', F.encode58(b.subarray(312, 344)), 'len', b.length, 'tail', b.subarray(344).toString('hex')); } }
     }
   }
   console.log('  trades read', sigs.length); console.log('  rate we say', d.bps, 'rate in real trades', J(seen));

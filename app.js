@@ -33,7 +33,7 @@ function verdict(c) {
   if (c.kind === 'split') return [`${c.list.length} at the trough.`, 'The creator fees get split like this.'];
   if (a.type === 'donation') return ['It goes to charity.', 'All of it is set to a pump.fun donation pot.'];
   if (c.kind === 'social') return [`${nameOf(a)} eats it all.`, a.claimed > 0 ? 'All the fees go to this account, and they’ve claimed fees before.' : 'All the fees go to this account. They’ve never claimed any.'];
-  return ['One wallet eats it all.', 'Every creator fee from this coin goes to this wallet.'];
+  return ['One wallet eats it all.', 'Every creator fee from this coin is set to go to this wallet.'];
 }
 const changeable = (c) => (!['dev', 'split', 'social'].includes(c.kind) ? '' : c.locked ? 'Locked in. The owner gave up the power to change it.' : 'Not locked. Who gets the fees can still be changed.');
 const money = (sol, c) => (c.solPrice ? F.usd(sol * c.solPrice) : `${sol.toFixed(sol < 10 ? 2 : 1)} SOL`);

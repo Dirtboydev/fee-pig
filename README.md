@@ -1,0 +1,23 @@
+# Fee Pig
+
+Paste a pump.fun coin and see who gets its creator fees.
+
+**https://dirtboydev.github.io/fee-pig/**
+
+Every trade on a pump.fun coin pays a creator fee. It can go to one wallet, get split, go to a GitHub account or a charity pot, or go to the people holding the coin. The pig reads that live from pump.fun's own programs on Solana and shows you.
+
+- **The pen:** every pig is a real trending coin. The fatter the pig, the more fees in the last 24 hours.
+- **The plate:** who gets paid, what share, whether it can still be changed, and what's waiting to be claimed.
+- **The game:** two real coins. Pick which one ate more.
+
+No wallet connect, no sign in, no build step.
+
+## What's exact and what's an estimate
+
+Who gets the fees, the split, the lock and the waiting amount are read from the chain. The 24 hour number is an estimate: volume from DEX Screener times the coin's creator fee rate, which moves with its market cap.
+
+Getting fees isn't shady by itself. It matters when it doesn't match what the coin promised. Nothing here is advice. Not made by pump.fun.
+
+## Run it
+
+Any static server works: `python3 -m http.server`. You need a free [Helius](https://dashboard.helius.dev) key in `config.js`, locked to your own site. `npm test` runs the tests, and `node scripts/check.mjs` runs the same code against real coins.
