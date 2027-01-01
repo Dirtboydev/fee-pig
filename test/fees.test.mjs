@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../fees.js';
+const acct = (owner, bytes, lamports = 0) => ({ owner, lamports, data: [Buffer.from(bytes).toString('base64'), 'base64'] });
+const A = '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', W = F.PUMP;
+test('finds the address inside a link', () => { assert.equal(F.findAddress(`https://pump.fun/coin/${A}?x=1`), A); assert.equal(F.findAddress('hello'), null); });
+test('a social fee account is filed under the login', async () => assert.equal(await F.derive(['social-fee-pda', '9000900003', Uint8Array.of(2)], F.FEES), 'D9PSA3zx7jatCiZxLePEWMrPwmzq6G2jtmpK2iGJaXNs'));
+test('reads a split', () => {
+  const b = new Uint8Array(1024), v = new DataView(b.buffer);
+  b.set([216, 74, 9, 0, 56, 140, 93, 75]); b[10] = 1; b.set(F.decode58(A), 11); b.set(F.decode58(W), 43); b[75] = 1; v.setUint32(76, 2, true);
+  b.set(F.decode58(W), 80); v.setUint16(112, 7500, true); b.set(F.decode58(F.AMM), 114); v.setUint16(146, 2500, true);
+  const s = F.readSplit(acct(F.FEES, b), A);
+  assert.deepEqual(s, { active: true, boss: W, locked: true, list: [{ address: W, bps: 7500 }, { address: F.AMM, bps: 2500 }] });
+  assert.equal(F.readSplit(acct(F.FEES, b), W), null, 'another coin');
+  assert.equal(F.readSplit(acct(W, b), A), null, 'another program');
+});
+test('reads a curve, old and new', () => {
+  const b = new Uint8Array(206), v = new DataView(b.buffer);
+  b.set([23, 183, 248, 55, 96, 216, 172, 96]); v.setBigUint64(40, 10n ** 15n, true); b[48] = 1; b.set(F.decode58(W), 49); b[124] = 1; v.setBigUint64(125, 7n, true);
+  const c = F.readCurve(acct(F.PUMP, b));
+  assert.equal(c.creator, W); assert.equal(c.holders, true); assert.equal(c.waiting, 7n); assert.equal(c.quote, F.WSOL); assert.equal(c.done, true);
+  const old = F.readCurve(acct(F.PUMP, b.slice(0, 81))); assert.equal(old.holders, false); assert.equal(old.waiting, 0n); assert.equal(old.creator, W);
+});
+test('who eats', () => {
+  const curve = { done: false, creator: W, holders: false, cashback: false };
+  assert.equal(F.eaters({ curve }).kind, 'dev');
+  assert.equal(F.eaters({ curve: { ...curve, holders: true } }).kind, 'holders');
+  assert.equal(F.eaters({ curve: { ...curve, creator: F.NOBODY } }).kind, 'nobody');
+  assert.equal(F.eaters({ curve, split: { list: [{}, {}], locked: false } }).kind, 'split');
+});
+test('fee rate follows the market cap', () => { const t = [{ from: 0n, bps: 30 }, { from: 100n, bps: 95 }, { from: 200n, bps: 5 }]; assert.deepEqual([0n, 100n, 199n, 500n].map((x) => F.rateFor(t, x)), [30, 95, 95, 5]); });
+test("today only counts pump.fun's own markets", () => {
+  const curve = { quote: F.WSOL, supply: 10n ** 15n, bps: 0n }, t = { sol: [{ from: 0n, bps: 50 }] };
+  const p = (dexId, pairAddress, h24) => ({ dexId, pairAddress, priceNative: '0.0001', volume: { h24 } });
+  assert.deepEqual(F.eatenToday({ pairs: [p('pumpswap', 'POOL', 10000), p('raydium', 'X', 1e6), p('pumpswap', 'COPY', 1e6)], curveKey: 'C', poolKey: 'POOL', curve, pool: { quote: F.WSOL, bps: 0n }, rates: { amm: t, pump: t } }), { usd: 50, bps: 50 });
+  assert.equal(F.eatenToday({ pairs: [], curve, rates: {} }), null);
+});
+test('money reads like money', () => assert.deepEqual([0, .4, 950, 12345, 1234567].map(F.usd), ['$0', 'under $1', '$950', '$12.3K', '$1.23M']));
