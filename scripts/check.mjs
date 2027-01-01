@@ -25,7 +25,7 @@ for (const x of pick) {
   const disc = { buy: [103, 244, 82, 31, 44, 245, 119, 119], sell: [62, 47, 55, 10, 165, 3, 220, 42], trade: [189, 219, 127, 211, 78, 230, 97, 238] };
   const seen = [];
   for (const s of sigs.filter((s) => !s.err).slice(0, 4)) {
-    const t = await call('getTransaction', [s.signature, { maxSupportedTransactionVersion: 0, encoding: 'json' }]);
+    const t = await call('getTransaction', [s.signature, { maxSupportedTransactionVersion: 1, encoding: 'json' }]);
     const datas = [...(t?.meta?.logMessages || []).filter((l) => l.startsWith('Program data: ')).map((l) => Buffer.from(l.slice(14), 'base64')), ...(t?.meta?.innerInstructions || []).flatMap((i) => i.instructions).map((i) => { try { return Buffer.from(F.decode58(i.data)).subarray(8); } catch { return Buffer.alloc(0); } })];
     for (const b of datas) {
       if (disc.trade.every((v, i) => b[i] === v) && F.encode58(b.subarray(8, 40)) === d.mint) { /* mint sol tok buy user ts vs vt rs rt feeRecipient bps fee creator cbps */ const at = 8 + 32 + 8 + 8 + 1 + 32 + 8 + 32 + 32 + 8 + 8 + 32; if (b.length >= at + 8) seen.push(Number(b.readBigUInt64LE(at))); }
