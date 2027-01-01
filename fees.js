@@ -170,9 +170,30 @@ export function eatenToday({ pairs, curveKey, poolKey, curve, pool, rates }) {
   return seen ? { usd, bps } : null;
 }
 
+/* ---------- watching the pots ---------- */
+// A coin's pot is what's kept on its own markets plus its creator's vaults. One wallet can feed
+// from many coins, so a shared vault only ever counts once, for the first coin on the list.
+export function potOf(c, a) {
+  const curve = readCurve(a[c.curveKey]), pool = readPool(a[c.poolKey], c.mint);
+  if (!curve) return null;
+  return { own: curve.waiting + (pool?.waiting || 0n), vault: vaultMoney(a[c.vaults[0]], a[c.vaults[1]]), id: c.vaults[0] };
+}
+export function changes(before, after) {
+  const out = [], used = new Set();
+  for (const [mint, now] of after) {
+    const was = before.get(mint), first = !used.has(now?.id);
+    if (now) used.add(now.id);
+    if (!was || !now || was.id !== now.id) continue;
+    const move = now.own - was.own + (first ? now.vault - was.vault : 0n);
+    if (move) out.push({ mint, sol: Number(move) / 1e9 });
+  }
+  return out;
+}
+
 /* ---------- words ---------- */
 export const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const percent = (bps) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
+export const cents = (n) => (n < .995 ? `${Math.max(1, Math.round(n * 100))}¢` : n < 100 ? `$${n.toFixed(2)}` : usd(n));
 export function usd(n) {
   if (n > 0 && n < 1) return 'under $1';
   if (n < 1e4) return `$${Math.round(n).toLocaleString('en-US')}`;

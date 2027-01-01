@@ -36,3 +36,12 @@ test("today only counts pump.fun's own markets", () => {
   assert.equal(F.eatenToday({ pairs: [], curve, rates: {} }), null);
 });
 test('money reads like money', () => assert.deepEqual([0, .4, 950, 12345, 1234567].map(F.usd), ['$0', 'under $1', '$950', '$12.3K', '$1.23M']));
+test('a fee landing, a payout, and one wallet feeding from two coins', () => {
+  const p = (own, vault, id) => ({ own: BigInt(own * 1e9), vault: BigInt(vault * 1e9), id });
+  const a = new Map([['A', p(1, 5, 'v')], ['B', p(0, 5, 'v')], ['C', p(2, 9, 'w')]]);
+  const b = new Map([['A', p(1.5, 6, 'v')], ['B', p(.25, 6, 'v')], ['C', p(0, 0, 'w')], ['D', p(1, 1, 'z')]]);
+  assert.deepEqual(F.changes(a, b), [{ mint: 'A', sol: 1.5 }, { mint: 'B', sol: .25 }, { mint: 'C', sol: -11 }]);
+  assert.deepEqual(F.changes(b, b), []);
+  const sweep = new Map([['A', p(0, 6, 'v')]]); assert.deepEqual(F.changes(new Map([['A', p(1, 5, 'v')]]), sweep), [], 'moving fees between pots is not a new fee');
+});
+test('small money', () => assert.deepEqual([.004, .5, 3.1, 250].map(F.cents), ['1¢', '50¢', '$3.10', '$250']));

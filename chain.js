@@ -1,7 +1,8 @@
 // Everything that talks to the internet: Solana, DEX Screener for volume, GitHub for names.
-import * as F from './fees.js?v=2';
+import * as F from './fees.js?v=3';
 
-export function client(rpcUrl, fetcher = fetch) {
+export function client(rpcUrls, fetcher = fetch) {
+  const urls = [].concat(rpcUrls);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   async function get(url, options, tries = 3) {
     for (let i = 0; ; i++) {
@@ -13,12 +14,25 @@ export function client(rpcUrl, fetcher = fetch) {
       await wait(500 * 2 ** i);
     }
   }
-  async function accounts(keys) {
+  let slot = 0;
+  // Tries each Solana server in turn, so one being busy doesn't stop the pig.
+  async function ask(body, list) {
+    let wrong;
+    for (const u of list) {
+      try {
+        const r = await get(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body }, list.length > 1 ? 1 : 3);
+        if (r.result) return r;
+        wrong = new Error(r.error?.message || 'no answer');
+      } catch (e) { wrong = e; }
+    }
+    throw wrong;
+  }
+  async function accounts(keys, list = urls) {
     const out = {};
     for (let i = 0; i < keys.length; i += 100) {
       const part = keys.slice(i, i + 100);
-      const r = await get(rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [part, { encoding: 'base64' }] }) });
-      if (!r.result) throw new Error(r.error?.message || 'no answer');
+      const r = await ask(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [part, { encoding: 'base64', commitment: 'confirmed' }] }), list);
+      out.slot = r.result.context?.slot || 0;
       r.result.value.forEach((a, n) => { out[part[n]] = a; });
     }
     return out;
@@ -37,6 +51,7 @@ export function client(rpcUrl, fetcher = fetch) {
     return {
       ...k, curve, pool, ...F.eaters({ curve, pool, split }),
       name: best?.baseToken.name || '', symbol: best?.baseToken.symbol.replace(/^\$+/, '') || F.short(k.mint), image: best?.info?.imageUrl || '',
+      x: best?.info?.socials?.map((s) => s.url).find((u) => /^https:\/\/(x|twitter)\.com\/\w/.test(u)) || '',
       today: today?.usd ?? null, bps: today?.bps ?? null,
       solPrice: mine.filter((p) => p.quoteToken?.address === F.WSOL && p.priceNative > 0).map((p) => p.priceUsd / p.priceNative)[0] || null,
     };
@@ -91,5 +106,16 @@ export function client(rpcUrl, fetcher = fetch) {
     const lists = await Promise.all(['token-boosts/top/v1', 'token-boosts/latest/v1', 'token-profiles/latest/v1'].map((u) => get(`https://api.dexscreener.com/${u}`, {}, 2).catch(() => [])));
     return [...new Set([...extra, ...lists.flat().filter((t) => t.chainId === 'solana' && t.tokenAddress.endsWith('pump')).map((t) => t.tokenAddress)])].slice(0, 50);
   }
-  return { coin, coins, busy, accounts };
+  // What's in each coin's fee pot right now. Older answers than the last one are thrown away.
+  async function pots(list) {
+    const live = list.filter((c) => c.solPrice && c.curve.quote === F.WSOL && (c.pool?.creator || c.curve.creator) !== F.NOBODY);
+    for (const c of live) c.vaults ||= await F.vaultsOf((c.curve.done && c.pool ? c.pool : c.curve).creator);
+    const picked = live.slice(0, 24);
+    if (!picked.length) return new Map();
+    const a = await accounts([...new Set(picked.flatMap((c) => [c.curveKey, c.poolKey, ...c.vaults]))], urls.length > 1 ? [...urls.slice(1), urls[0]] : urls);
+    if (a.slot < slot) return null;
+    slot = a.slot;
+    return new Map(picked.map((c) => [c.mint, F.potOf(c, a)]));
+  }
+  return { coin, coins, busy, accounts, pots };
 }

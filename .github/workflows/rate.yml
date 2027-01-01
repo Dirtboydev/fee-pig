@@ -1,12 +1,14 @@
-name: Check the fee rate
-on: { workflow_dispatch: {} }
+name: Check against real fees
+on:
+  workflow_dispatch:
+    inputs: { script: { type: choice, options: [watch, rate], default: watch } }
 permissions: { contents: read }
 jobs:
-  rate:
+  run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: timeout 200 node scripts/rate.mjs 8LfGm2V7n27JRxdNuJsWoWJxHCwtDGZUxU3SU1wpump AfAVzwz1m1wieeXu3w74AzqQvgisWN5WBPEkNTCtpump Avn8xi7uKaASfmeduDMCo9woZRXfNVqCMQ7iQ3n8pump 2pSytQbuUfrsfYMYrEUsw7snFiVVjydMkB6VnBxEpump Dz1PP5b9ZnyiGrowD6CWc8PmfFMkdABBdapmZt3apump
+      - run: node scripts/${{ inputs.script }}.mjs 8LfGm2V7n27JRxdNuJsWoWJxHCwtDGZUxU3SU1wpump 2pSytQbuUfrsfYMYrEUsw7snFiVVjydMkB6VnBxEpump
