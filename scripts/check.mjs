@@ -15,16 +15,17 @@ const J = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(v) 
 for (const x of list) console.log(x.kind.padEnd(8), F.usd(x.today).padStart(8), x.bps, x.symbol, x.mint, x.curve.done ? 'pool' : 'curve', x.list.length, x.locked ? 'locked' : '');
 const call = async (method, params) => { for (let i = 0; i < 6; i++) { const r = await fetch(src[i % 2], { method: 'POST', headers: { 'content-type': 'application/json' }, body: J({ jsonrpc: '2.0', id: 1, method, params }) }).then((r) => r.json()).catch(() => null); if (r?.result) return r.result; if (i === 5) console.log('  no', method, JSON.stringify(r?.error || r)); await new Promise((s) => setTimeout(s, 1500)); } return null; };
 const full = [];
-const pick = []; for (const k of ['dev', 'split', 'social', 'holders', 'traders', 'nobody']) pick.push(...list.filter((x) => x.kind === k).slice(0, 3));
+const pick = []; for (const k of ['dev', 'split', 'social', 'holders', 'traders', 'nobody']) pick.push(...list.filter((x) => x.kind === k).slice(0, 2));
 for (const x of pick) {
   const d = await c.coin(x.mint); full.push(d);
   console.log('\n' + d.kind, d.symbol, F.usd(d.today || 0), d.bps, 'waiting', d.waiting, d.solPrice, 'locked', d.locked, J(d.list).slice(0, 700));
   if (process.env.QUICK) continue;
   // Read the real fee rate out of the coin's latest trades.
-  const where = d.curve.done ? d.poolKey : d.curveKey, sigs = (await call('getSignaturesForAddress', [where, { limit: 6 }])) || [];
+  const where = d.curve.done ? d.poolKey : d.curveKey, sigs = (await call('getSignaturesForAddress', [where, { limit: 40 }])) || [];
   const disc = { buy: [103, 244, 82, 31, 44, 245, 119, 119], sell: [62, 47, 55, 10, 165, 3, 220, 42], trade: [189, 219, 127, 211, 78, 230, 97, 238] };
   const seen = [];
-  for (const s of sigs.filter((s) => !s.err).slice(0, 4)) {
+  for (const s of sigs.filter((s) => !s.err).slice(0, 14)) {
+    if (seen.length > 1) break;
     const t = await call('getTransaction', [s.signature, { maxSupportedTransactionVersion: 1, encoding: 'json' }]);
     const datas = [...(t?.meta?.logMessages || []).filter((l) => l.startsWith('Program data: ')).map((l) => Buffer.from(l.slice(14), 'base64')), ...(t?.meta?.innerInstructions || []).flatMap((i) => i.instructions).map((i) => { try { return Buffer.from(F.decode58(i.data)).subarray(8); } catch { return Buffer.alloc(0); } })];
     for (const b of datas) {
