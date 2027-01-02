@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../fees.js';
+import { client } from '../chain.js';
 const acct = (owner, bytes, lamports = 0) => ({ owner, lamports, data: [Buffer.from(bytes).toString('base64'), 'base64'] });
 const A = '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump', W = F.PUMP;
 test('finds the address inside a link', () => { assert.equal(F.findAddress(`https://pump.fun/coin/${A}?x=1`), A); assert.equal(F.findAddress('hello'), null); });
@@ -52,4 +53,47 @@ test('promises: only says yes when the chain is set up that way', () => {
   assert.equal(a(one('social', 2), 'github'), 'yes'); assert.equal(a(one('social', 1), 'github'), 'no'); assert.equal(a(one('social', 2), 'holders'), 'no');
   assert.equal(a(one('donation'), 'charity'), 'yes'); for (const s of ['holders', 'github', 'charity', 'buyback']) assert.equal(a(one('wallet'), s), 'trust');
   assert.deepEqual(F.promise(split, 'github'), { answer: 'part', share: 2500 }); assert.equal(a(split, 'holders'), 'trust'); assert.equal(a({ kind: 'nobody', list: [] }, 'holders'), 'no');
+});
+
+test('only native funds above current rent count, plus the wrapped token amount', () => {
+  const native = { lamports: 1811082 }, bytes = new Uint8Array(165);
+  new DataView(bytes.buffer).setBigUint64(64, 11n, true);
+  const wrapped = acct(F.TOKEN, bytes, 754486);
+  assert.equal(F.vaultMoney(native, null, 329600n), 1481482n);
+  assert.equal(F.vaultMoney(native, null, 890880n), 920202n);
+  assert.equal(F.vaultMoney(native, wrapped, 329600n), 1481493n);
+  assert.equal(F.vaultMoney({ lamports: 5 }, wrapped, 329600n), 11n);
+  assert.equal(F.vaultMoney(null, wrapped), 11n);
+  assert.equal(F.vaultMoney(native, wrapped, null), null);
+});
+test('a reserve update alone is neither a trade nor a payout', () => {
+  const sample = (vault, rent) => new Map([['A', { id: 'v', own: 0n, vault, rent }]]);
+  assert.deepEqual(F.changes(sample(920202n, 890880n), sample(1481482n, 329600n)), []);
+});
+test('one quote per size, even during overlapping polls. Skip bad snapshots and retry', async () => {
+  const curve = new Uint8Array(133);
+  curve.set([23, 183, 248, 55, 96, 216, 172, 96]);
+  const a = { k: acct(F.PUMP, curve), v: acct(F.NOBODY, [], 1811082), x: acct(F.NOBODY, [1], 470000) };
+  const coin = (mint, id) => ({ mint, solPrice: 1, curve: { quote: F.WSOL, creator: W }, curveKey: 'k', poolKey: 'p', vaults: [id, 'w'] });
+  const list = [coin('A', 'v'), coin('B', 'v'), coin('C', 'x')], sizes = [];
+  let ready = false;
+  const net = client('mock', async (_, { body }) => {
+    const { method, params } = JSON.parse(body);
+    let result;
+    if (method === 'getMultipleAccounts') {
+      result = { context: { slot: 1 }, value: params[0].map((key) => a[key] ?? null) };
+    } else {
+      assert.equal(method, 'getMinimumBalanceForRentExemption');
+      sizes.push(params[0]);
+      result = !ready ? 0 : params[0] ? 332175 : 329600;
+    }
+    return { ok: true, json: async () => ({ result }) };
+  });
+  assert.equal(await net.pots(list), null);
+  ready = true;
+  const [first, next] = await Promise.all([net.pots(list), net.pots(list)]);
+  assert.equal(first.get('A').vault, 1481482n);
+  assert.equal(next.get('C').vault, 137825n);
+  await net.pots(list);
+  assert.deepEqual(sizes, [0, 1, 0, 1]);
 });
