@@ -1,5 +1,5 @@
 // Everything that talks to the internet: Solana, DEX Screener for volume, GitHub for names.
-import * as F from './fees.js?v=14';
+import * as F from './fees.js?v=15';
 
 export function client(rpcUrls, fetcher = fetch) {
   const urls = [].concat(rpcUrls);
@@ -16,12 +16,12 @@ export function client(rpcUrls, fetcher = fetch) {
   }
   let slot = 0;
   // Tries each Solana server in turn, so one being busy doesn't stop the pig.
-  async function ask(body, list) {
+  async function ask(body, list, valid = Boolean) {
     let wrong;
     for (const u of list) {
       try {
         const r = await get(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body }, list.length > 1 ? 1 : 3);
-        if (r.result) return r;
+        if (valid(r.result)) return r;
         wrong = new Error(r.error?.message || 'no answer');
       } catch (e) { wrong = e; }
     }
@@ -36,6 +36,21 @@ export function client(rpcUrls, fetcher = fetch) {
       r.result.value.forEach((a, n) => { out[part[n]] = a; });
     }
     return out;
+  }
+  // Share each size's quote across the whole pen and overlapping refreshes.
+  const rents = new Map();
+  async function rentFor(account) {
+    if (!account) return null;
+    const size = account.space ?? atob(account.data[0]).length;
+    const old = rents.get(size);
+    if (old && old.until > Date.now()) return old.quote;
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMinimumBalanceForRentExemption', params: [size, { commitment: 'confirmed' }] });
+    const quote = ask(body, urls, (n) => Number.isSafeInteger(n) && n > 0).then((r) => BigInt(r.result)).catch(() => {
+      if (rents.get(size)?.quote === quote) rents.delete(size);
+      return null;
+    });
+    rents.set(size, { quote, until: Date.now() + 60000 });
+    return quote;
   }
   let rateKeys;
   const keysFor = async (mint) => ({ mint, curveKey: await F.curveOf(mint), splitKey: await F.splitOf(mint), poolKey: await F.poolOf(mint) });
@@ -67,13 +82,19 @@ export function client(rpcUrls, fetcher = fetch) {
     const live = c.curve.done && c.pool ? c.pool : c.curve;
     const vaults = live.creator !== F.NOBODY && live.quote === F.WSOL ? await F.vaultsOf(live.creator) : [];
     const b = vaults.length || c.list.length ? await accounts([...vaults, ...c.list.map((x) => x.address)]) : {};
-    if (vaults.length) c.waiting = Number(F.vaultMoney(b[vaults[0]], b[vaults[1]]) + c.curve.waiting + (c.pool?.waiting || 0n)) / 1e9;
+    if (vaults.length) {
+      const native = b[vaults[0]];
+      const amount = F.vaultMoney(native, b[vaults[1]], await rentFor(native));
+      if (amount !== null) c.waiting = Number(amount + c.curve.waiting + (c.pool?.waiting || 0n)) / 1e9;
+    }
     await Promise.all(c.list.map(async (x) => {
       const s = F.readSocial(b[x.address]);
       const g = F.readDonation(b[x.address]);
       if (g) { x.type = 'donation'; x.claimed = Number(g.given) / 1e9; return; }
       if (!s) { x.type = b[x.address] && b[x.address].owner !== F.NOBODY ? 'program' : 'wallet'; return; }
-      x.type = 'social'; x.claimed = Number(s.claimed) / 1e9; x.left = Number(s.left) / 1e9; x.platform = s.platform; x.id = s.id;
+      x.type = 'social'; x.claimed = Number(s.claimed) / 1e9; x.platform = s.platform; x.id = s.id;
+      const left = F.aboveRent(b[x.address], await rentFor(b[x.address]));
+      if (left !== null) x.left = Number(left) / 1e9;
       if (s.platform === 2 && /^\d+$/.test(s.id)) {
         const u = await get(`https://api.github.com/user/${s.id}`, {}, 1).catch(() => null);
         if (u?.login) { x.login = u.login; x.avatar = u.avatar_url; }
@@ -113,9 +134,10 @@ export function client(rpcUrls, fetcher = fetch) {
     const picked = live.slice(0, 24);
     if (!picked.length) return new Map();
     const a = await accounts([...new Set(picked.flatMap((c) => [c.curveKey, c.poolKey, ...c.vaults]))], urls.length > 1 ? [...urls.slice(1), urls[0]] : urls);
-    if (a.slot < slot) return null;
+    const quotes = await Promise.all(picked.map((c) => rentFor(a[c.vaults[0]])));
+    if (a.slot < slot || picked.some((c, i) => a[c.vaults[0]] && quotes[i] === null)) return null;
     slot = a.slot;
-    return new Map(picked.map((c) => [c.mint, F.potOf(c, a)]));
+    return new Map(picked.map((c, i) => [c.mint, F.potOf(c, a, quotes[i])]));
   }
   return { coin, coins, busy, accounts, pots };
 }

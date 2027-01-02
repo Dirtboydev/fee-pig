@@ -9,7 +9,6 @@ export const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const ATA = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 export const NOBODY = '11111111111111111111111111111111';
-const RENT = 890880n; // a vault always keeps this much, so it is never fees
 
 /* ---------- base58 ---------- */
 const ALPHA = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -109,8 +108,7 @@ export function readSocial(account) {
   const n = o.v.getUint32(10, true), at = 14 + n;
   if (n > 64 || o.b.length < at + 17) return null;
   const id = new TextDecoder().decode(o.b.subarray(14, at)), claimed = u64(o, at + 1);
-  const left = BigInt(account.lamports) - BigInt(Math.ceil((o.b.length + 128) * 6960));
-  return { id, platform: o.b[at], claimed, last: Number(u64(o, at + 9)), left: left > 0n ? left : 0n };
+  return { id, platform: o.b[at], claimed, last: Number(u64(o, at + 9)) };
 }
 // pump.fun's charity pot for a coin.
 export function readDonation(account) {
@@ -136,10 +134,18 @@ export function rateFor(tiers, cap) {
   for (const t of tiers) if (cap >= t.from) bps = t.bps;
   return bps;
 }
-export function vaultMoney(pump, swap) {
-  const a = pump ? BigInt(pump.lamports) - RENT : 0n;
+// Only native balances include rent. A missing account is empty, a missing quote is unknown.
+export function aboveRent(account, rent) {
+  if (!account) return 0n;
+  if (typeof rent !== 'bigint' || rent <= 0n) return null;
+  const left = BigInt(account.lamports) - rent;
+  return left > 0n ? left : 0n;
+}
+export function vaultMoney(pump, swap, rent) {
+  const a = aboveRent(pump, rent);
+  if (a === null) return null;
   const d = swap?.owner === TOKEN ? Uint8Array.from(atob(swap.data[0]), (c) => c.charCodeAt(0)) : null;
-  return (a > 0n ? a : 0n) + (d?.length >= 72 ? new DataView(d.buffer).getBigUint64(64, true) : 0n);
+  return a + (d?.length >= 72 ? new DataView(d.buffer).getBigUint64(64, true) : 0n);
 }
 
 /* ---------- who's eating ---------- */
@@ -185,10 +191,12 @@ export function promise(c, said) {
 /* ---------- watching the pots ---------- */
 // A coin's pot is what's kept on its own markets plus its creator's vaults. One wallet can feed
 // from many coins, so a shared vault only ever counts once, for the first coin on the list.
-export function potOf(c, a) {
+export function potOf(c, a, rent) {
   const curve = readCurve(a[c.curveKey]), pool = readPool(a[c.poolKey], c.mint);
   if (!curve) return null;
-  return { own: curve.waiting + (pool?.waiting || 0n), vault: vaultMoney(a[c.vaults[0]], a[c.vaults[1]]), id: c.vaults[0] };
+  const vault = vaultMoney(a[c.vaults[0]], a[c.vaults[1]], rent);
+  if (vault === null) return null;
+  return { own: curve.waiting + (pool?.waiting || 0n), vault, rent, id: c.vaults[0] };
 }
 export function changes(before, after) {
   const out = [], used = new Set();
@@ -196,7 +204,9 @@ export function changes(before, after) {
     const was = before.get(mint), first = !used.has(now?.id);
     if (now) used.add(now.id);
     if (!was || !now || was.id !== now.id) continue;
-    const move = now.own - was.own + (first ? now.vault - was.vault : 0n);
+    // A rent change can move the spendable balance without any trade or payout.
+    const repriced = was.rent != null && now.rent != null && was.rent !== now.rent;
+    const move = now.own - was.own + (first && !repriced ? now.vault - was.vault : 0n);
     if (move) out.push({ mint, sol: Number(move) / 1e9 });
   }
   return out;
